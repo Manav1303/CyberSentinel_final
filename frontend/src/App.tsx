@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
   API_BASE_URL,
   AgentRunItem,
@@ -15,47 +15,175 @@ import {
 } from "./api";
 
 type TabId =
-  | "overview"
+  | "dashboard"
   | "targets"
+  | "findings"
   | "discovery"
   | "scans"
   | "reports"
+  | "disclosures"
   | "audit";
 
-const STATUS_BADGE: Record<string, string> = {
-  authorized: "border-emerald-800 bg-emerald-950/60 text-emerald-300",
-  completed: "border-emerald-800 bg-emerald-950/60 text-emerald-300",
-  allow: "border-emerald-800 bg-emerald-950/60 text-emerald-300",
-  approved: "border-sky-800 bg-sky-950/60 text-sky-300",
-  sent: "border-indigo-800 bg-indigo-950/60 text-indigo-300",
-  passive_only: "border-slate-700 bg-slate-800 text-slate-300",
-  draft: "border-amber-800 bg-amber-950/60 text-amber-300",
-  queued: "border-amber-800 bg-amber-950/60 text-amber-300",
-  revoked: "border-rose-800 bg-rose-950/60 text-rose-300",
-  expired: "border-rose-800 bg-rose-950/60 text-rose-300",
-  blocked: "border-rose-800 bg-rose-950/60 text-rose-300",
-  failed: "border-rose-800 bg-rose-950/60 text-rose-300",
-  deny: "border-rose-800 bg-rose-950/60 text-rose-300",
-  critical: "border-rose-700 bg-rose-950 text-rose-200",
-  high: "border-orange-700 bg-orange-950/60 text-orange-300",
-  medium: "border-amber-700 bg-amber-950/60 text-amber-300",
-  low: "border-sky-800 bg-sky-950/60 text-sky-300",
+const BADGE_CLASS: Record<string, string> = {
+  authorized: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
+  completed: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
+  resolved: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
+  allow: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
+  acknowledged: "bg-indigo-500/15 text-indigo-300 border-indigo-500/30",
+  sent: "bg-indigo-500/15 text-indigo-300 border-indigo-500/30",
+  approved: "bg-sky-500/15 text-sky-300 border-sky-500/30",
+  in_progress: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+  draft: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+  queued: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+  running: "bg-sky-500/15 text-sky-300 border-sky-500/30",
+  passive_only: "bg-zinc-500/15 text-zinc-300 border-zinc-600/40",
+  false_positive: "bg-zinc-500/15 text-zinc-300 border-zinc-600/40",
+  info: "bg-blue-500/15 text-blue-300 border-blue-500/30",
+  revoked: "bg-red-500/15 text-red-400 border-red-500/30",
+  expired: "bg-red-500/15 text-red-400 border-red-500/30",
+  blocked: "bg-red-500/15 text-red-400 border-red-500/30",
+  failed: "bg-red-500/15 text-red-400 border-red-500/30",
+  deny: "bg-red-500/15 text-red-400 border-red-500/30",
+  critical: "bg-red-600/25 text-red-300 border-red-500/40",
+  high: "bg-orange-500/20 text-orange-300 border-orange-500/40",
+  medium: "bg-amber-500/20 text-amber-300 border-amber-500/40",
+  low: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
 };
 
 function Badge({ value }: { value: string }) {
-  const cls = STATUS_BADGE[value] ?? "border-slate-700 bg-slate-800 text-slate-300";
+  const cls = BADGE_CLASS[value] ?? "bg-zinc-700/40 text-zinc-300 border-zinc-600/40";
   return (
-    <span className={`inline-block rounded-full border px-2.5 py-0.5 text-xs font-medium ${cls}`}>
-      {value}
+    <span className={`inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-medium ${cls}`}>
+      {value.replace("_", " ")}
     </span>
   );
 }
 
+function ShieldLogo() {
+  return (
+    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-600/20 text-rose-500 ring-1 ring-rose-500/40">
+      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z" />
+        <path d="M9.5 12l1.8 1.8L15 10" />
+      </svg>
+    </div>
+  );
+}
+
+function ScoreRing({
+  grade,
+  label,
+  color,
+  pct,
+}: {
+  grade: string;
+  label: string;
+  color: string;
+  pct: number;
+}) {
+  const r = 56;
+  const c = 2 * Math.PI * r;
+  const offset = c - (Math.max(8, Math.min(100, pct)) / 100) * c;
+  return (
+    <div className="relative flex h-36 w-36 shrink-0 items-center justify-center">
+      <svg viewBox="0 0 140 140" className="h-36 w-36 -rotate-90">
+        <circle cx="70" cy="70" r={r} fill="none" stroke="#2c2e33" strokeWidth="11" />
+        <circle
+          cx="70"
+          cy="70"
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth="11"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={offset}
+        />
+      </svg>
+      <div className="absolute flex flex-col items-center text-center">
+        <span className="text-4xl font-bold leading-none" style={{ color }}>
+          {grade}
+        </span>
+        <span className="mt-1 text-[10px] font-semibold uppercase tracking-wider" style={{ color }}>
+          {label}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function StatusDonut({
+  total,
+  segments,
+}: {
+  total: number;
+  segments: { label: string; value: number; color: string }[];
+}) {
+  const r = 56;
+  const c = 2 * Math.PI * r;
+  const safeTotal = total > 0 ? total : 1;
+  let running = 0;
+
+  return (
+    <div className="relative flex h-36 w-36 shrink-0 items-center justify-center">
+      <svg viewBox="0 0 140 140" className="h-36 w-36 -rotate-90">
+        <circle cx="70" cy="70" r={r} fill="none" stroke="#2c2e33" strokeWidth="11" />
+        {total > 0 &&
+          segments.map((seg) => {
+            if (seg.value <= 0) return null;
+            const len = (seg.value / safeTotal) * c;
+            const dashOffset = -running;
+            running += len;
+            return (
+              <circle
+                key={seg.label}
+                cx="70"
+                cy="70"
+                r={r}
+                fill="none"
+                stroke={seg.color}
+                strokeWidth="11"
+                strokeDasharray={`${len} ${c - len}`}
+                strokeDashoffset={dashOffset}
+              />
+            );
+          })}
+      </svg>
+      <div className="absolute flex flex-col items-center text-center">
+        <span className="text-2xl font-bold text-white">{total}</span>
+        <span className="text-[10px] text-zinc-400">Total Findings</span>
+      </div>
+    </div>
+  );
+}
+
+function computeThreatGrade(counts: {
+  critical: number;
+  high: number;
+  medium: number;
+  low: number;
+}) {
+  if (counts.critical > 0) {
+    return { grade: "F", label: "CRITICAL RISK", color: "#ef4444", pct: 95 };
+  }
+  if (counts.high > 0) {
+    return { grade: "D", label: "HIGH RISK", color: "#f97316", pct: 78 };
+  }
+  if (counts.medium > 0) {
+    return { grade: "C", label: "MODERATE RISK", color: "#eab308", pct: 60 };
+  }
+  if (counts.low > 0) {
+    return { grade: "B", label: "LOW RISK", color: "#22c55e", pct: 35 };
+  }
+  return { grade: "A", label: "CLEAN BASELINE", color: "#22c55e", pct: 100 };
+}
+
 export default function App() {
-  const [tab, setTab] = useState<TabId>("overview");
+  const [tab, setTab] = useState<TabId>("dashboard");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [showInfoFeed, setShowInfoFeed] = useState(true);
 
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [targets, setTargets] = useState<TargetItem[]>([]);
@@ -68,13 +196,13 @@ export default function App() {
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
   const [agentRuns, setAgentRuns] = useState<AgentRunItem[]>([]);
 
-  // Target registration form
+  // Target form state
   const [newUrl, setNewUrl] = useState("http://localhost:3000");
   const [newOwner, setNewOwner] = useState("Lab Owner");
   const [newOrg, setNewOrg] = useState("CyberSentinel Lab");
   const [newMode, setNewMode] = useState<"lab" | "authorized">("lab");
 
-  // Discovery observation form
+  // Discovery form state
   const [obsDomain, setObsDomain] = useState("");
   const [obsSource, setObsSource] = useState("manual-passive");
 
@@ -115,6 +243,50 @@ export default function App() {
     void loadAll();
   }, [loadAll]);
 
+  const severityCounts = useMemo(
+    () => ({
+      critical: findings.filter((f) => f.severity === "critical").length,
+      high: findings.filter((f) => f.severity === "high").length,
+      medium: findings.filter((f) => f.severity === "medium").length,
+      low: findings.filter((f) => f.severity === "low").length,
+      info: findings.filter((f) => f.severity === "info").length,
+    }),
+    [findings],
+  );
+
+  const statusCounts = useMemo(
+    () => ({
+      open: findings.filter((f) => f.status === "open").length,
+      in_progress: findings.filter((f) => f.status === "in_progress").length,
+      resolved: findings.filter((f) => f.status === "resolved").length,
+      false_positive: findings.filter((f) => f.status === "false_positive").length,
+    }),
+    [findings],
+  );
+
+  const gradeInfo = useMemo(() => computeThreatGrade(severityCounts), [severityCounts]);
+
+  const topRisks = useMemo(() => {
+    const order: Record<string, number> = {
+      critical: 0,
+      high: 1,
+      medium: 2,
+      low: 3,
+      info: 4,
+    };
+    return [...findings]
+      .sort((a, b) => (order[a.severity] ?? 9) - (order[b.severity] ?? 9))
+      .slice(0, 5);
+  }, [findings]);
+
+  const visibleFeed = useMemo(
+    () =>
+      showInfoFeed
+        ? auditLogs.slice(0, 12)
+        : auditLogs.filter((l) => l.decision !== "info").slice(0, 12),
+    [auditLogs, showInfoFeed],
+  );
+
   const handleCreateTarget = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -129,7 +301,7 @@ export default function App() {
           mode: newMode,
         }),
       });
-      setNotice("Target registered as passive_only. Grant authorization before active testing.");
+      setNotice("Target registered as passive_only. Grant authorization before scanning.");
       await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create target.");
@@ -172,610 +344,756 @@ export default function App() {
     }
   };
 
-  const handleApproveDisclosure = async (id: string) => {
+  const handleDisclosureAction = async (
+    id: string,
+    action: "approve" | "send" | "acknowledge",
+  ) => {
     setError(null);
     try {
-      await apiRequest<DisclosureItem>(`/api/v1/disclosures/${id}/approve`, {
-        method: "POST",
-        body: JSON.stringify({ approved_by: "dashboard-reviewer" }),
-      });
+      const path = `/api/v1/disclosures/${id}/${action}`;
+      const body =
+        action === "approve"
+          ? JSON.stringify({ approved_by: "dashboard-reviewer" })
+          : undefined;
+      await apiRequest<DisclosureItem>(path, { method: "POST", body });
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not approve disclosure.");
+      setError(err instanceof Error ? err.message : `Could not ${action} disclosure.`);
     }
   };
 
-  const handleSendDisclosure = async (id: string) => {
-    setError(null);
-    try {
-      await apiRequest<DisclosureItem>(`/api/v1/disclosures/${id}/send`, {
-        method: "POST",
-      });
-      await loadAll();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not send disclosure.");
-    }
-  };
-
-  const handleAcknowledgeDisclosure = async (id: string) => {
-    setError(null);
-    try {
-      await apiRequest<DisclosureItem>(`/api/v1/disclosures/${id}/acknowledge`, {
-        method: "POST",
-      });
-      await loadAll();
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Could not acknowledge disclosure.",
-      );
-    }
-  };
-
-  const tabs: { id: TabId; label: string }[] = [
-    { id: "overview", label: "Overview" },
-    { id: "targets", label: `Targets (${targets.length})` },
-    { id: "discovery", label: `Discovery (${observations.length})` },
-    { id: "scans", label: `Scans & Findings (${findings.length})` },
-    { id: "reports", label: `Reports & Disclosures (${reports.length})` },
-    { id: "audit", label: `Audit & Agents (${auditLogs.length})` },
+  const navItems: { id: TabId; label: string; count?: number }[] = [
+    { id: "dashboard", label: "Dashboard" },
+    { id: "findings", label: "Risks & Findings", count: findings.length },
+    { id: "targets", label: "Targets & Auth", count: targets.length },
+    { id: "discovery", label: "Discovery Intel", count: observations.length },
+    { id: "scans", label: "Scans & Checks", count: scans.length },
+    { id: "reports", label: "Reports", count: reports.length },
+    { id: "disclosures", label: "Disclosures", count: disclosures.length },
+    { id: "audit", label: "Audit & Agents", count: auditLogs.length },
   ];
 
   const isHealthy = health?.status === "ok" && health?.database === "connected";
+  const pageTitle = navItems.find((n) => n.id === tab)?.label ?? "Dashboard";
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
-      <header className="border-b border-slate-800 bg-slate-900/80">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-4">
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight text-white">
-              CyberSentinel
-            </h1>
-            <p className="text-xs text-slate-400">
-              AI-Powered Security Intelligence &amp; Authorized Assessment Platform
-            </p>
+    <div className="flex min-h-screen bg-[#121316] text-zinc-100">
+      {/* Left Sidebar */}
+      <aside className="hidden w-60 shrink-0 flex-col border-r border-[#26282e] bg-[#17181c] md:flex">
+        <div className="flex items-center gap-3 border-b border-[#26282e] px-5 py-4">
+          <ShieldLogo />
+          <div className="min-w-0">
+            <div className="truncate text-sm font-bold tracking-wide text-white">
+              Cyber<span className="text-rose-500">Sentinel</span>
+            </div>
+            <div className="text-[10px] text-zinc-500">Authorized Assessment</div>
+          </div>
+        </div>
+
+        <nav className="flex-1 space-y-1 px-3 py-4" aria-label="Sidebar navigation">
+          {navItems.map((item) => {
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition ${
+                  active
+                    ? "bg-[#26282e] font-medium text-white"
+                    : "text-zinc-400 hover:bg-[#1f2026] hover:text-zinc-200"
+                }`}
+              >
+                <span>{item.label}</span>
+                {typeof item.count === "number" && (
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${
+                      active ? "bg-zinc-700 text-zinc-100" : "bg-[#23252b] text-zinc-400"
+                    }`}
+                  >
+                    {item.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="border-t border-[#26282e] px-5 py-3 text-[11px] text-zinc-500">
+          v{health?.version ?? "0.1.0"} · {health?.environment ?? "development"}
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Top Bar */}
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#26282e] bg-[#1a1b20] px-6 py-3.5">
+          <div className="flex items-center gap-3">
+            <h1 className="text-lg font-semibold text-white">{pageTitle}</h1>
+            <span className="hidden rounded border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-sky-300 lg:inline-block">
+              Passive Discovery ≠ Scan Permission
+            </span>
           </div>
           <div className="flex items-center gap-3">
-            <Badge value={isHealthy ? "authorized" : "failed"} />
-            <span className="text-xs text-slate-400">
-              {isHealthy ? `API & DB connected (v${health?.version})` : "API degraded"}
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
+                isHealthy
+                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                  : "border-red-500/30 bg-red-500/10 text-red-400"
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  isHealthy ? "bg-emerald-400" : "bg-red-400"
+                }`}
+              />
+              {isHealthy ? "API & DB Online" : "API Degraded"}
             </span>
             <button
               type="button"
               onClick={() => void loadAll()}
               disabled={loading}
-              className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 disabled:opacity-50"
+              className="rounded-md border border-[#32353d] bg-[#23252b] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-[#2c2f37] disabled:opacity-50"
             >
-              {loading ? "Refreshing..." : "Refresh"}
+              {loading ? "Syncing..." : "Refresh"}
             </button>
           </div>
-        </div>
-        <nav
-          aria-label="Dashboard sections"
-          className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-6 pb-2"
-        >
-          {tabs.map((t) => (
+        </header>
+
+        {/* Mobile Nav */}
+        <div className="flex gap-1 overflow-x-auto border-b border-[#26282e] bg-[#17181c] px-4 py-2 md:hidden">
+          {navItems.map((item) => (
             <button
-              key={t.id}
+              key={item.id}
               type="button"
-              onClick={() => setTab(t.id)}
-              className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                tab === t.id
-                  ? "bg-sky-600 text-white"
-                  : "text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+              onClick={() => setTab(item.id)}
+              className={`whitespace-nowrap rounded px-2.5 py-1 text-xs ${
+                tab === item.id ? "bg-rose-600 text-white" : "bg-[#23252b] text-zinc-400"
               }`}
             >
-              {t.label}
+              {item.label}
             </button>
           ))}
-        </nav>
-      </header>
-
-      <main className="mx-auto max-w-7xl space-y-6 px-6 py-6">
-        <div className="rounded-lg border border-slate-800 bg-slate-900/50 px-4 py-2.5 text-xs text-slate-300">
-          <strong className="text-sky-300">Security Invariant:</strong> Passive discovery never
-          authorizes active testing. All active scans require valid server-side authorization and
-          scope verification. Disclosures remain draft-only until explicit human approval.
         </div>
 
-        {error && (
-          <div className="rounded-lg border border-rose-900/70 bg-rose-950/50 px-4 py-3 text-sm text-rose-200">
-            {error}
-          </div>
-        )}
-        {notice && (
-          <div className="rounded-lg border border-emerald-900/70 bg-emerald-950/40 px-4 py-3 text-sm text-emerald-200">
-            {notice}
-          </div>
-        )}
+        <main className="flex-1 p-5">
+          {error && (
+            <div className="mb-4 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-sm text-red-300">
+              {error}
+            </div>
+          )}
+          {notice && (
+            <div className="mb-4 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-300">
+              {notice}
+            </div>
+          )}
 
-        {tab === "overview" && (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard label="Targets Registered" value={targets.length} />
-            <StatCard label="Passive Observations" value={observations.length} />
-            <StatCard label="Scan Jobs" value={scans.length} />
-            <StatCard label="Findings" value={findings.length} />
-            <StatCard label="PDF Reports" value={reports.length} />
-            <StatCard label="Disclosures" value={disclosures.length} />
-            <StatCard label="Agent Runs" value={agentRuns.length} />
-            <StatCard label="Audit Events" value={auditLogs.length} />
-          </div>
-        )}
-
-        {tab === "targets" && (
-          <div className="space-y-6">
-            <form
-              onSubmit={(e) => void handleCreateTarget(e)}
-              className="grid gap-3 rounded-xl border border-slate-800 bg-slate-900/60 p-5 sm:grid-cols-5"
-            >
-              <input
-                value={newUrl}
-                onChange={(e) => setNewUrl(e.target.value)}
-                placeholder="http://localhost:3000"
-                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 sm:col-span-2"
-                required
-              />
-              <input
-                value={newOwner}
-                onChange={(e) => setNewOwner(e.target.value)}
-                placeholder="Owner"
-                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"
-                required
-              />
-              <select
-                value={newMode}
-                onChange={(e) => setNewMode(e.target.value as "lab" | "authorized")}
-                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"
-              >
-                <option value="lab">Lab Mode</option>
-                <option value="authorized">Authorized Mode</option>
-              </select>
-              <button
-                type="submit"
-                className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-500"
-              >
-                Register Target
-              </button>
-              <input
-                value={newOrg}
-                onChange={(e) => setNewOrg(e.target.value)}
-                placeholder="Organization"
-                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 sm:col-span-2"
-                required
-              />
-            </form>
-
-            <section className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/60">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-800 text-xs uppercase text-slate-400">
-                  <tr>
-                    <th className="px-4 py-3">Canonical URL</th>
-                    <th className="px-4 py-3">Mode</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Owner</th>
-                    <th className="px-4 py-3">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
-                  {targets.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="px-4 py-6 text-center text-slate-400">
-                        No targets registered yet.
-                      </td>
-                    </tr>
-                  ) : (
-                    targets.map((t) => (
-                      <tr key={t.id}>
-                        <td className="px-4 py-3 font-mono text-xs text-slate-200">
-                          {t.canonical_url}
-                        </td>
-                        <td className="px-4 py-3">
-                          <Badge value={t.mode} />
-                        </td>
-                        <td className="px-4 py-3">
-                          <Badge value={t.status} />
-                        </td>
-                        <td className="px-4 py-3 text-slate-300">{t.owner_name}</td>
-                        <td className="px-4 py-3">
-                          <button
-                            type="button"
-                            onClick={() => void handleGenerateReport(t.id)}
-                            className="rounded border border-slate-700 px-2.5 py-1 text-xs text-slate-200 hover:bg-slate-800"
-                          >
-                            Generate PDF
-                          </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </section>
-          </div>
-        )}
-
-        {tab === "discovery" && (
-          <div className="space-y-6">
-            <form
-              onSubmit={(e) => void handleCreateObservation(e)}
-              className="flex flex-wrap gap-3 rounded-xl border border-slate-800 bg-slate-900/60 p-5"
-            >
-              <input
-                value={obsDomain}
-                onChange={(e) => setObsDomain(e.target.value)}
-                placeholder="example.com (passive only)"
-                className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"
-                required
-              />
-              <input
-                value={obsSource}
-                onChange={(e) => setObsSource(e.target.value)}
-                placeholder="Source (e.g. ct-logs, rdap)"
-                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"
-              />
-              <button
-                type="submit"
-                className="rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium text-white hover:bg-slate-600"
-              >
-                Add Passive Observation
-              </button>
-            </form>
-
-            <section className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/60">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-800 text-xs uppercase text-slate-400">
-                  <tr>
-                    <th className="px-4 py-3">Domain</th>
-                    <th className="px-4 py-3">Source</th>
-                    <th className="px-4 py-3">Registered</th>
-                    <th className="px-4 py-3">First Seen</th>
-                    <th className="px-4 py-3">Launch Estimate</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
-                  {observations.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="px-4 py-6 text-center text-slate-400">
-                        No passive observations recorded yet.
-                      </td>
-                    </tr>
-                  ) : (
-                    observations.map((o) => (
-                      <tr key={o.id}>
-                        <td className="px-4 py-3 font-mono text-xs">{o.domain}</td>
-                        <td className="px-4 py-3 text-slate-300">{o.source_name}</td>
-                        <td className="px-4 py-3 text-xs text-slate-400">
-                          {o.registered_at ?? "unknown"}
-                        </td>
-                        <td className="px-4 py-3 text-xs text-slate-300">
-                          {new Date(o.first_seen_at).toLocaleString()}
-                        </td>
-                        <td className="px-4 py-3 text-xs text-slate-400">
-                          {o.launch_estimate
-                            ? `${o.launch_estimate} (${o.launch_estimate_confidence ?? "unrated"})`
-                            : "none"}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </section>
-          </div>
-        )}
-
-        {tab === "scans" && (
-          <div className="space-y-6">
-            <section className="grid gap-3 sm:grid-cols-4">
-              {scanners.map((s) => (
-                <div
-                  key={s.name}
-                  className="rounded-xl border border-slate-800 bg-slate-900/60 p-4"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold uppercase text-slate-100">{s.name}</span>
-                    <Badge value={s.available ? "authorized" : "passive_only"} />
-                  </div>
-                  <p className="mt-1 text-xs text-slate-400">
-                    {s.supported_test_types.join(", ")}
-                  </p>
+          {tab === "dashboard" && (
+            <div className="grid gap-4 xl:grid-cols-12">
+              {/* Center/Left Main Panels */}
+              <div className="space-y-4 xl:col-span-8">
+                {/* 4 KPI Cards */}
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <KpiCard label="Targets" value={targets.length} sub="Registered assets" />
+                  <KpiCard
+                    label="Observations"
+                    value={observations.length}
+                    sub="Passive discovery"
+                  />
+                  <KpiCard label="Scan Jobs" value={scans.length} sub="Authorized runs" />
+                  <KpiCard
+                    label="Software / Tools"
+                    value={scanners.length}
+                    sub={`${scanners.filter((s) => s.available).length} ready locally`}
+                  />
                 </div>
-              ))}
-            </section>
 
-            <section className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/60">
-              <div className="border-b border-slate-800 px-4 py-3 text-sm font-medium">
-                Scan Jobs ({scans.length})
-              </div>
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-800 text-xs uppercase text-slate-400">
-                  <tr>
-                    <th className="px-4 py-3">Scanner</th>
-                    <th className="px-4 py-3">Test Type</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Target URL</th>
-                    <th className="px-4 py-3">Error / Note</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
-                  {scans.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="px-4 py-6 text-center text-slate-400">
-                        No scan jobs queued yet.
-                      </td>
-                    </tr>
-                  ) : (
-                    scans.map((s) => (
-                      <tr key={s.id}>
-                        <td className="px-4 py-3 text-xs font-medium uppercase text-slate-200">
-                          {s.scanner_name}
-                        </td>
-                        <td className="px-4 py-3 text-xs text-slate-400">{s.test_type}</td>
-                        <td className="px-4 py-3">
-                          <Badge value={s.status} />
-                        </td>
-                        <td className="px-4 py-3 font-mono text-xs text-slate-300">
-                          {s.requested_url}
-                        </td>
-                        <td className="px-4 py-3 text-xs text-slate-400">
-                          {s.error_message ?? "—"}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </section>
+                {/* Two Donut Cards */}
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <section className="rounded-xl border border-[#2a2c32] bg-[#1c1d22] p-5">
+                    <h2 className="mb-4 text-sm font-semibold text-white">
+                      Global Security Score
+                    </h2>
+                    <div className="flex flex-col items-center gap-5 sm:flex-row">
+                      <ScoreRing
+                        grade={gradeInfo.grade}
+                        label={gradeInfo.label}
+                        color={gradeInfo.color}
+                        pct={gradeInfo.pct}
+                      />
+                      <div className="w-full space-y-2 text-xs">
+                        <MetricRow label="Critical" value={severityCounts.critical} color="bg-red-600" />
+                        <MetricRow label="High" value={severityCounts.high} color="bg-orange-500" />
+                        <MetricRow label="Medium" value={severityCounts.medium} color="bg-amber-500" />
+                        <MetricRow label="Low" value={severityCounts.low} color="bg-emerald-500" />
+                        <MetricRow label="Informational" value={severityCounts.info} color="bg-blue-500" />
+                      </div>
+                    </div>
+                  </section>
 
-            <section className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/60">
-              <div className="border-b border-slate-800 px-4 py-3 text-sm font-medium">
-                Findings ({findings.length})
-              </div>
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-800 text-xs uppercase text-slate-400">
-                  <tr>
-                    <th className="px-4 py-3">Severity</th>
-                    <th className="px-4 py-3">Title</th>
-                    <th className="px-4 py-3">Scanner</th>
-                    <th className="px-4 py-3">CWE / CVE</th>
-                    <th className="px-4 py-3">Location</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
-                  {findings.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="px-4 py-6 text-center text-slate-400">
-                        No findings stored yet.
-                      </td>
-                    </tr>
-                  ) : (
-                    findings.map((f) => (
-                      <tr key={f.id}>
-                        <td className="px-4 py-3">
-                          <Badge value={f.severity} />
-                        </td>
-                        <td className="px-4 py-3 text-slate-200">{f.title}</td>
-                        <td className="px-4 py-3 text-xs text-slate-400">{f.scanner_name}</td>
-                        <td className="px-4 py-3 font-mono text-xs text-slate-300">
-                          {f.cwe_id ?? f.cve_id ?? "unknown"}
-                        </td>
-                        <td className="px-4 py-3 font-mono text-xs text-slate-400">
-                          {f.location}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </section>
-          </div>
-        )}
+                  <section className="rounded-xl border border-[#2a2c32] bg-[#1c1d22] p-5">
+                    <h2 className="mb-4 text-sm font-semibold text-white">Risk Status</h2>
+                    <div className="flex flex-col items-center gap-5 sm:flex-row">
+                      <StatusDonut
+                        total={findings.length}
+                        segments={[
+                          { label: "Open", value: statusCounts.open, color: "#ef4444" },
+                          {
+                            label: "In Progress",
+                            value: statusCounts.in_progress,
+                            color: "#f97316",
+                          },
+                          {
+                            label: "Resolved",
+                            value: statusCounts.resolved,
+                            color: "#22c55e",
+                          },
+                          {
+                            label: "False Positive",
+                            value: statusCounts.false_positive,
+                            color: "#71717a",
+                          },
+                        ]}
+                      />
+                      <div className="w-full space-y-2 text-xs">
+                        <MetricRow label="Open" value={statusCounts.open} color="bg-red-600" />
+                        <MetricRow
+                          label="In Progress"
+                          value={statusCounts.in_progress}
+                          color="bg-orange-500"
+                        />
+                        <MetricRow
+                          label="Resolved"
+                          value={statusCounts.resolved}
+                          color="bg-emerald-500"
+                        />
+                        <MetricRow
+                          label="False Positive"
+                          value={statusCounts.false_positive}
+                          color="bg-zinc-500"
+                        />
+                      </div>
+                    </div>
+                  </section>
+                </div>
 
-        {tab === "reports" && (
-          <div className="space-y-6">
-            <section className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/60">
-              <div className="border-b border-slate-800 px-4 py-3 text-sm font-medium">
-                PDF Reports ({reports.length})
-              </div>
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-800 text-xs uppercase text-slate-400">
-                  <tr>
-                    <th className="px-4 py-3">Type</th>
-                    <th className="px-4 py-3">Version</th>
-                    <th className="px-4 py-3">SHA-256</th>
-                    <th className="px-4 py-3">Download</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
-                  {reports.length === 0 ? (
-                    <tr>
-                      <td colSpan={4} className="px-4 py-6 text-center text-slate-400">
-                        No reports generated yet.
-                      </td>
-                    </tr>
-                  ) : (
-                    reports.map((r) => (
-                      <tr key={r.id}>
-                        <td className="px-4 py-3">{r.report_type}</td>
-                        <td className="px-4 py-3">v{r.version}</td>
-                        <td className="px-4 py-3 font-mono text-xs text-slate-400">
-                          {r.sha256_hash.slice(0, 16)}…
-                        </td>
-                        <td className="px-4 py-3">
-                          <a
-                            href={`${API_BASE_URL}/api/v1/reports/${r.id}/download`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-xs font-medium text-sky-400 hover:underline"
+                {/* Top Risks & Latest Checks */}
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <section className="rounded-xl border border-[#2a2c32] bg-[#1c1d22] p-5">
+                    <div className="mb-3 flex items-center justify-between">
+                      <h2 className="text-sm font-semibold text-white">Top Risks</h2>
+                      <button
+                        type="button"
+                        onClick={() => setTab("findings")}
+                        className="text-[11px] text-zinc-400 hover:text-white"
+                      >
+                        View all →
+                      </button>
+                    </div>
+                    {topRisks.length === 0 ? (
+                      <div className="rounded-lg border border-dashed border-[#32353d] px-4 py-8 text-center text-xs text-zinc-500">
+                        No findings recorded yet. Run an authorized lab scan to populate.
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {topRisks.map((f) => (
+                          <div
+                            key={f.id}
+                            className="flex items-center justify-between gap-3 rounded-lg border border-[#2a2c32] bg-[#22242a] px-3 py-2.5"
                           >
-                            Download PDF
-                          </a>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </section>
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-medium text-zinc-100">
+                                {f.title}
+                              </p>
+                              <p className="truncate font-mono text-[10px] text-zinc-400">
+                                {f.cwe_id ?? f.cve_id ?? "unmapped"} · {f.location}
+                              </p>
+                            </div>
+                            <Badge value={f.severity} />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </section>
 
-            <section className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/60">
-              <div className="border-b border-slate-800 px-4 py-3 text-sm font-medium">
-                Disclosure Approval Inbox ({disclosures.length})
+                  <section className="rounded-xl border border-[#2a2c32] bg-[#1c1d22] p-5">
+                    <div className="mb-3 flex items-center justify-between">
+                      <h2 className="text-sm font-semibold text-white">Latest Checks</h2>
+                      <button
+                        type="button"
+                        onClick={() => setTab("scans")}
+                        className="text-[11px] text-zinc-400 hover:text-white"
+                      >
+                        View all →
+                      </button>
+                    </div>
+                    <div className="space-y-2">
+                      {scans.length === 0
+                        ? scanners.map((s) => (
+                            <div
+                              key={s.name}
+                              className="flex items-center justify-between gap-3 rounded-lg border border-[#2a2c32] bg-[#22242a] px-3 py-2.5"
+                            >
+                              <div>
+                                <p className="text-xs font-medium uppercase text-zinc-100">
+                                  {s.name} Adapter
+                                </p>
+                                <p className="text-[10px] text-zinc-500">
+                                  {s.supported_test_types.join(", ")}
+                                </p>
+                              </div>
+                              <Badge value={s.available ? "authorized" : "passive_only"} />
+                            </div>
+                          ))
+                        : scans.slice(0, 5).map((s) => (
+                            <div
+                              key={s.id}
+                              className="flex items-center justify-between gap-3 rounded-lg border border-[#2a2c32] bg-[#22242a] px-3 py-2.5"
+                            >
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-medium uppercase text-zinc-100">
+                                  {s.scanner_name} · {s.test_type}
+                                </p>
+                                <p className="truncate font-mono text-[10px] text-zinc-400">
+                                  {s.requested_url}
+                                </p>
+                              </div>
+                              <Badge value={s.status} />
+                            </div>
+                          ))}
+                    </div>
+                  </section>
+                </div>
               </div>
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-800 text-xs uppercase text-slate-400">
-                  <tr>
-                    <th className="px-4 py-3">Subject</th>
-                    <th className="px-4 py-3">Recipient</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
-                  {disclosures.length === 0 ? (
-                    <tr>
-                      <td colSpan={4} className="px-4 py-6 text-center text-slate-400">
-                        No disclosure drafts pending.
-                      </td>
-                    </tr>
-                  ) : (
-                    disclosures.map((d) => (
-                      <tr key={d.id}>
-                        <td className="px-4 py-3 text-slate-200">{d.subject}</td>
-                        <td className="px-4 py-3 text-xs text-slate-300">{d.recipient}</td>
-                        <td className="px-4 py-3">
-                          <Badge value={d.status} />
-                        </td>
-                        <td className="space-x-2 px-4 py-3">
-                          {d.status === "draft" && (
-                            <button
-                              type="button"
-                              onClick={() => void handleApproveDisclosure(d.id)}
-                              className="rounded border border-sky-700 px-2 py-1 text-xs text-sky-300 hover:bg-sky-950"
-                            >
-                              Approve
-                            </button>
-                          )}
-                          {d.status === "approved" && (
-                            <button
-                              type="button"
-                              onClick={() => void handleSendDisclosure(d.id)}
-                              className="rounded border border-emerald-700 px-2 py-1 text-xs text-emerald-300 hover:bg-emerald-950"
-                            >
-                              Mark Sent
-                            </button>
-                          )}
-                          {d.status === "sent" && (
-                            <button
-                              type="button"
-                              onClick={() => void handleAcknowledgeDisclosure(d.id)}
-                              className="rounded border border-indigo-700 px-2 py-1 text-xs text-indigo-300 hover:bg-indigo-950"
-                            >
-                              Acknowledge
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </section>
-          </div>
-        )}
 
-        {tab === "audit" && (
-          <div className="space-y-6">
-            <section className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/60">
-              <div className="border-b border-slate-800 px-4 py-3 text-sm font-medium">
-                Authorization &amp; Security Audit Log ({auditLogs.length})
-              </div>
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-800 text-xs uppercase text-slate-400">
-                  <tr>
-                    <th className="px-4 py-3">Action</th>
-                    <th className="px-4 py-3">Decision</th>
-                    <th className="px-4 py-3">Actor</th>
-                    <th className="px-4 py-3">Reason</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
-                  {auditLogs.length === 0 ? (
-                    <tr>
-                      <td colSpan={4} className="px-4 py-6 text-center text-slate-400">
-                        No audit events yet.
-                      </td>
-                    </tr>
-                  ) : (
-                    auditLogs.map((log) => (
-                      <tr key={log.id}>
-                        <td className="px-4 py-3 font-mono text-xs text-slate-200">
-                          {log.action}
-                        </td>
-                        <td className="px-4 py-3">
+              {/* Right Column: Live Activity Feed */}
+              <aside className="rounded-xl border border-[#2a2c32] bg-[#1c1d22] p-5 xl:col-span-4">
+                <div className="mb-4 flex items-center justify-between">
+                  <h2 className="text-sm font-semibold text-white">Activity Feed</h2>
+                  <label className="flex cursor-pointer items-center gap-2 text-[11px] text-zinc-400">
+                    <span>Show Informational</span>
+                    <input
+                      type="checkbox"
+                      checked={showInfoFeed}
+                      onChange={(e) => setShowInfoFeed(e.target.checked)}
+                      className="accent-rose-500"
+                    />
+                  </label>
+                </div>
+                {visibleFeed.length === 0 ? (
+                  <div className="rounded-lg border border-dashed border-[#32353d] px-4 py-10 text-center text-xs text-zinc-500">
+                    No matching audit events yet.
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {visibleFeed.map((log) => (
+                      <div
+                        key={log.id}
+                        className="rounded-lg border border-[#2a2c32] bg-[#22242a] p-3"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-[11px] font-semibold text-zinc-100">
+                            {log.action}
+                          </span>
                           <Badge value={log.decision} />
-                        </td>
-                        <td className="px-4 py-3 text-xs text-slate-400">{log.actor}</td>
-                        <td className="px-4 py-3 text-xs text-slate-300">{log.reason}</td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </section>
+                        </div>
+                        <p className="mt-1 text-xs text-zinc-300">{log.reason}</p>
+                        <p className="mt-1 text-[10px] text-zinc-500">
+                          {log.actor} · {new Date(log.created_at).toLocaleString()}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </aside>
+            </div>
+          )}
 
-            <section className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/60">
-              <div className="border-b border-slate-800 px-4 py-3 text-sm font-medium">
-                AI Agent Execution Timeline ({agentRuns.length})
-              </div>
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-800 text-xs uppercase text-slate-400">
-                  <tr>
-                    <th className="px-4 py-3">Provider / Model</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Tokens</th>
-                    <th className="px-4 py-3">Latency</th>
+          {tab === "targets" && (
+            <div className="space-y-4">
+              <form
+                onSubmit={(e) => void handleCreateTarget(e)}
+                className="grid gap-3 rounded-xl border border-[#2a2c32] bg-[#1c1d22] p-5 sm:grid-cols-5"
+              >
+                <input
+                  value={newUrl}
+                  onChange={(e) => setNewUrl(e.target.value)}
+                  placeholder="http://localhost:3000"
+                  className="rounded-lg border border-[#32353d] bg-[#121316] px-3 py-2 text-sm text-zinc-100 sm:col-span-2"
+                  required
+                />
+                <input
+                  value={newOwner}
+                  onChange={(e) => setNewOwner(e.target.value)}
+                  placeholder="Owner"
+                  className="rounded-lg border border-[#32353d] bg-[#121316] px-3 py-2 text-sm text-zinc-100"
+                  required
+                />
+                <select
+                  value={newMode}
+                  onChange={(e) => setNewMode(e.target.value as "lab" | "authorized")}
+                  className="rounded-lg border border-[#32353d] bg-[#121316] px-3 py-2 text-sm text-zinc-100"
+                >
+                  <option value="lab">Lab Mode</option>
+                  <option value="authorized">Authorized Mode</option>
+                </select>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-500"
+                >
+                  Register Target
+                </button>
+                <input
+                  value={newOrg}
+                  onChange={(e) => setNewOrg(e.target.value)}
+                  placeholder="Organization"
+                  className="rounded-lg border border-[#32353d] bg-[#121316] px-3 py-2 text-sm text-zinc-100 sm:col-span-2"
+                  required
+                />
+              </form>
+
+              <DataTable
+                headers={["Canonical URL", "Mode", "Status", "Owner", "Actions"]}
+                empty="No targets registered yet."
+                rowCount={targets.length}
+              >
+                {targets.map((t) => (
+                  <tr key={t.id} className="hover:bg-[#22242a]">
+                    <td className="px-4 py-3 font-mono text-xs text-zinc-200">{t.canonical_url}</td>
+                    <td className="px-4 py-3"><Badge value={t.mode} /></td>
+                    <td className="px-4 py-3"><Badge value={t.status} /></td>
+                    <td className="px-4 py-3 text-zinc-300">{t.owner_name}</td>
+                    <td className="px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={() => void handleGenerateReport(t.id)}
+                        className="rounded border border-[#3a3d46] px-2.5 py-1 text-xs text-zinc-200 hover:bg-[#2c2f37]"
+                      >
+                        Generate PDF
+                      </button>
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
-                  {agentRuns.length === 0 ? (
-                    <tr>
-                      <td colSpan={4} className="px-4 py-6 text-center text-slate-400">
-                        No agent runs recorded yet.
-                      </td>
-                    </tr>
-                  ) : (
-                    agentRuns.map((run) => (
-                      <tr key={run.id}>
-                        <td className="px-4 py-3 text-xs text-slate-200">
-                          {run.provider} / {run.model}
-                        </td>
-                        <td className="px-4 py-3">
-                          <Badge value={run.status} />
-                        </td>
-                        <td className="px-4 py-3 text-xs text-slate-400">
-                          {run.prompt_tokens + run.completion_tokens}
-                        </td>
-                        <td className="px-4 py-3 text-xs text-slate-400">
-                          {run.latency_ms} ms
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </section>
-          </div>
-        )}
-      </main>
+                ))}
+              </DataTable>
+            </div>
+          )}
+
+          {tab === "findings" && (
+            <DataTable
+              headers={["Severity", "Title", "Scanner", "CWE / CVE", "Status", "Location"]}
+              empty="No findings stored yet."
+              rowCount={findings.length}
+            >
+              {findings.map((f) => (
+                <tr key={f.id} className="hover:bg-[#22242a]">
+                  <td className="px-4 py-3"><Badge value={f.severity} /></td>
+                  <td className="px-4 py-3 text-zinc-200">{f.title}</td>
+                  <td className="px-4 py-3 text-xs uppercase text-zinc-400">{f.scanner_name}</td>
+                  <td className="px-4 py-3 font-mono text-xs text-zinc-300">
+                    {f.cwe_id ?? f.cve_id ?? "unknown"}
+                  </td>
+                  <td className="px-4 py-3"><Badge value={f.status} /></td>
+                  <td className="px-4 py-3 font-mono text-xs text-zinc-400">{f.location}</td>
+                </tr>
+              ))}
+            </DataTable>
+          )}
+
+          {tab === "discovery" && (
+            <div className="space-y-4">
+              <form
+                onSubmit={(e) => void handleCreateObservation(e)}
+                className="flex flex-wrap gap-3 rounded-xl border border-[#2a2c32] bg-[#1c1d22] p-5"
+              >
+                <input
+                  value={obsDomain}
+                  onChange={(e) => setObsDomain(e.target.value)}
+                  placeholder="example.com (passive only — never scans)"
+                  className="flex-1 rounded-lg border border-[#32353d] bg-[#121316] px-3 py-2 text-sm text-zinc-100"
+                  required
+                />
+                <input
+                  value={obsSource}
+                  onChange={(e) => setObsSource(e.target.value)}
+                  placeholder="Source (ct-logs, rdap)"
+                  className="rounded-lg border border-[#32353d] bg-[#121316] px-3 py-2 text-sm text-zinc-100"
+                />
+                <button
+                  type="submit"
+                  className="rounded-lg bg-zinc-700 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-600"
+                >
+                  Add Observation
+                </button>
+              </form>
+
+              <DataTable
+                headers={["Domain", "Source", "Registered", "First Seen", "Launch Estimate"]}
+                empty="No passive observations recorded yet."
+                rowCount={observations.length}
+              >
+                {observations.map((o) => (
+                  <tr key={o.id} className="hover:bg-[#22242a]">
+                    <td className="px-4 py-3 font-mono text-xs text-zinc-200">{o.domain}</td>
+                    <td className="px-4 py-3 text-zinc-300">{o.source_name}</td>
+                    <td className="px-4 py-3 text-xs text-zinc-400">{o.registered_at ?? "unknown"}</td>
+                    <td className="px-4 py-3 text-xs text-zinc-300">
+                      {new Date(o.first_seen_at).toLocaleString()}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-zinc-400">
+                      {o.launch_estimate
+                        ? `${o.launch_estimate} (${o.launch_estimate_confidence ?? "unrated"})`
+                        : "none"}
+                    </td>
+                  </tr>
+                ))}
+              </DataTable>
+            </div>
+          )}
+
+          {tab === "scans" && (
+            <div className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {scanners.map((s) => (
+                  <div
+                    key={s.name}
+                    className="rounded-xl border border-[#2a2c32] bg-[#1c1d22] p-4"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-semibold uppercase text-white">{s.name}</span>
+                      <Badge value={s.available ? "authorized" : "passive_only"} />
+                    </div>
+                    <p className="mt-2 text-xs text-zinc-400">
+                      {s.supported_test_types.join(", ")}
+                    </p>
+                  </div>
+                ))}
+              </div>
+              <DataTable
+                headers={["Scanner", "Test Type", "Status", "Target URL", "Error / Note"]}
+                empty="No scan jobs queued yet."
+                rowCount={scans.length}
+              >
+                {scans.map((s) => (
+                  <tr key={s.id} className="hover:bg-[#22242a]">
+                    <td className="px-4 py-3 text-xs font-semibold uppercase text-zinc-200">
+                      {s.scanner_name}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-zinc-400">{s.test_type}</td>
+                    <td className="px-4 py-3"><Badge value={s.status} /></td>
+                    <td className="px-4 py-3 font-mono text-xs text-zinc-300">{s.requested_url}</td>
+                    <td className="px-4 py-3 text-xs text-zinc-400">{s.error_message ?? "—"}</td>
+                  </tr>
+                ))}
+              </DataTable>
+            </div>
+          )}
+
+          {tab === "reports" && (
+            <DataTable
+              headers={["Type", "Version", "SHA-256", "Created", "Download"]}
+              empty="No reports generated yet."
+              rowCount={reports.length}
+            >
+              {reports.map((r) => (
+                <tr key={r.id} className="hover:bg-[#22242a]">
+                  <td className="px-4 py-3 capitalize text-zinc-200">{r.report_type}</td>
+                  <td className="px-4 py-3 text-zinc-300">v{r.version}</td>
+                  <td className="px-4 py-3 font-mono text-xs text-zinc-400">
+                    {r.sha256_hash.slice(0, 16)}…
+                  </td>
+                  <td className="px-4 py-3 text-xs text-zinc-400">
+                    {new Date(r.created_at).toLocaleString()}
+                  </td>
+                  <td className="px-4 py-3">
+                    <a
+                      href={`${API_BASE_URL}/api/v1/reports/${r.id}/download`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs font-medium text-sky-400 hover:underline"
+                    >
+                      Download PDF
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </DataTable>
+          )}
+
+          {tab === "disclosures" && (
+            <DataTable
+              headers={["Subject", "Recipient", "Status", "Approved By", "Actions"]}
+              empty="No disclosure drafts pending."
+              rowCount={disclosures.length}
+            >
+              {disclosures.map((d) => (
+                <tr key={d.id} className="hover:bg-[#22242a]">
+                  <td className="px-4 py-3 text-zinc-200">{d.subject}</td>
+                  <td className="px-4 py-3 text-xs text-zinc-300">{d.recipient}</td>
+                  <td className="px-4 py-3"><Badge value={d.status} /></td>
+                  <td className="px-4 py-3 text-xs text-zinc-400">{d.approved_by ?? "—"}</td>
+                  <td className="space-x-2 px-4 py-3">
+                    {d.status === "draft" && (
+                      <button
+                        type="button"
+                        onClick={() => void handleDisclosureAction(d.id, "approve")}
+                        className="rounded border border-sky-500/40 px-2 py-1 text-xs text-sky-300 hover:bg-sky-500/10"
+                      >
+                        Approve
+                      </button>
+                    )}
+                    {d.status === "approved" && (
+                      <button
+                        type="button"
+                        onClick={() => void handleDisclosureAction(d.id, "send")}
+                        className="rounded border border-emerald-500/40 px-2 py-1 text-xs text-emerald-300 hover:bg-emerald-500/10"
+                      >
+                        Mark Sent
+                      </button>
+                    )}
+                    {d.status === "sent" && (
+                      <button
+                        type="button"
+                        onClick={() => void handleDisclosureAction(d.id, "acknowledge")}
+                        className="rounded border border-indigo-500/40 px-2 py-1 text-xs text-indigo-300 hover:bg-indigo-500/10"
+                      >
+                        Acknowledge
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </DataTable>
+          )}
+
+          {tab === "audit" && (
+            <div className="space-y-4">
+              <DataTable
+                headers={["Action", "Decision", "Actor", "Reason", "Time"]}
+                empty="No audit events yet."
+                rowCount={auditLogs.length}
+              >
+                {auditLogs.map((log) => (
+                  <tr key={log.id} className="hover:bg-[#22242a]">
+                    <td className="px-4 py-3 font-mono text-xs text-zinc-200">{log.action}</td>
+                    <td className="px-4 py-3"><Badge value={log.decision} /></td>
+                    <td className="px-4 py-3 text-xs text-zinc-400">{log.actor}</td>
+                    <td className="px-4 py-3 text-xs text-zinc-300">{log.reason}</td>
+                    <td className="px-4 py-3 text-xs text-zinc-500">
+                      {new Date(log.created_at).toLocaleString()}
+                    </td>
+                  </tr>
+                ))}
+              </DataTable>
+
+              <DataTable
+                headers={["Provider / Model", "Status", "Tokens", "Latency", "Time"]}
+                empty="No agent runs recorded yet."
+                rowCount={agentRuns.length}
+              >
+                {agentRuns.map((run) => (
+                  <tr key={run.id} className="hover:bg-[#22242a]">
+                    <td className="px-4 py-3 text-xs text-zinc-200">
+                      {run.provider} / {run.model}
+                    </td>
+                    <td className="px-4 py-3"><Badge value={run.status} /></td>
+                    <td className="px-4 py-3 text-xs text-zinc-400">
+                      {run.prompt_tokens + run.completion_tokens}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-zinc-400">{run.latency_ms} ms</td>
+                    <td className="px-4 py-3 text-xs text-zinc-500">
+                      {new Date(run.created_at).toLocaleString()}
+                    </td>
+                  </tr>
+                ))}
+              </DataTable>
+            </div>
+          )}
+        </main>
+      </div>
     </div>
   );
 }
 
-function StatCard({ label, value }: { label: string; value: number }) {
+function KpiCard({
+  label,
+  value,
+  sub,
+}: {
+  label: string;
+  value: number;
+  sub: string;
+}) {
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
-      <p className="text-xs uppercase tracking-wider text-slate-400">{label}</p>
-      <p className="mt-2 text-2xl font-semibold text-white">{value}</p>
+    <div className="rounded-xl border border-[#2a2c32] bg-[#1c1d22] p-5">
+      <p className="text-xs font-medium text-zinc-400">{label}</p>
+      <p className="mt-2 text-3xl font-bold tracking-tight text-white">{value}</p>
+      <p className="mt-1 text-[11px] text-zinc-500">{sub}</p>
     </div>
+  );
+}
+
+function MetricRow({
+  label,
+  value,
+  color,
+}: {
+  label: string;
+  value: number;
+  color: string;
+}) {
+  return (
+    <div className="flex items-center justify-between border-b border-[#26282e] pb-1.5 last:border-b-0">
+      <div className="flex items-center gap-2">
+        <span
+          className={`inline-flex min-w-[2.25rem] items-center justify-center rounded px-1.5 py-0.5 text-[11px] font-bold text-white ${color}`}
+        >
+          {value}
+        </span>
+        <span className="text-zinc-300">{label}</span>
+      </div>
+      <span className="text-[11px] text-zinc-500">{value}</span>
+    </div>
+  );
+}
+
+function DataTable({
+  headers,
+  empty,
+  rowCount,
+  children,
+}: {
+  headers: string[];
+  empty: string;
+  rowCount: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="overflow-x-auto rounded-xl border border-[#2a2c32] bg-[#1c1d22]">
+      <table className="w-full text-left text-sm">
+        <thead className="border-b border-[#2a2c32] bg-[#202228] text-xs uppercase text-zinc-400">
+          <tr>
+            {headers.map((h) => (
+              <th key={h} className="px-4 py-3 font-medium">
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-[#26282e]">
+          {rowCount === 0 ? (
+            <tr>
+              <td
+                colSpan={headers.length}
+                className="px-4 py-8 text-center text-xs text-zinc-500"
+              >
+                {empty}
+              </td>
+            </tr>
+          ) : (
+            children
+          )}
+        </tbody>
+      </table>
+    </section>
   );
 }
