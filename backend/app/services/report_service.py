@@ -128,3 +128,17 @@ def generate_target_report(
     db.commit()
     db.refresh(report)
     return report
+
+
+def resolve_report_file_path(report: Report) -> Path:
+    """Resolve a report's PDF path while preventing directory traversal."""
+    prefix = "file://.reports/"
+    if not report.storage_reference.startswith(prefix):
+        raise ValueError("Invalid report storage reference.")
+    filename = report.storage_reference[len(prefix) :]
+    if "/" in filename or "\\" in filename or ".." in filename:
+        raise ValueError("Invalid report filename.")
+    resolved = (REPORTS_DIR / filename).resolve()
+    if not resolved.is_relative_to(REPORTS_DIR.resolve()) or not resolved.is_file():
+        raise ValueError("Report file not found.")
+    return resolved

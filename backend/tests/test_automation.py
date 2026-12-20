@@ -150,6 +150,23 @@ def test_pdf_report_generation_and_posture_snapshot(
     assert snap.json()["total_findings"] == 1
     assert snap.json()["low_count"] == 1
 
+    # Download endpoint returns valid PDF bytes safely
+    dl = client.get(f"/api/v1/reports/{body['id']}/download")
+    assert dl.status_code == 200
+    assert dl.headers["content-type"] == "application/pdf"
+    assert dl.content.startswith(b"%PDF-1.4")
+
+    # Reject javascript: scheme in security_policy_url (XSS hardening for Phase 7 UI)
+    bad_obs = client.post(
+        "/api/v1/discovery/observations",
+        json={
+            "domain": "xss-check.example.com",
+            "source_name": "manual",
+            "security_policy_url": "javascript:alert(1)",
+        },
+    )
+    assert bad_obs.status_code == 422
+
 
 def test_disclosure_blocks_unapproved_send(
     client: TestClient, db_session: Session

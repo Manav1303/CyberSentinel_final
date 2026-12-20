@@ -1,28 +1,25 @@
 # Handover Notes
 
 **Last updated:** 2026-12-20  
-**Completed phase:** Phases 0–5 security audit (`b04f6cc`) & Phase 6 — Website Intelligence & Automation  
-**Next phase:** Phase 7 — Dashboard & Analytics
+**Completed phase:** Phase 6 (audit fixes) & Phase 7 — Dashboard & Analytics  
+**Next phase:** Phase 8 — Production Engineering & Release
 
 ## What was completed
-### Phases 0–5 security & stability audit (`b04f6cc`)
-- Hardened `_store_raw_evidence()` against path traversal.
-- Replaced `env={}` in `ScannerAdapter.execute()` with a minimal OS allowlisted environment (`_minimal_subprocess_env()`) excluding all app secrets (`OPENAI_API_KEY`, `DATABASE_URL`, etc.).
-- Added `MAX_RAW_OUTPUT_BYTES` (10 MB) cap on scanner output and prevented double-executing `RUNNING` scan jobs.
-- Added API security headers middleware (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`).
+### Phase 6 audit fixes
+- Added `GET /api/v1/reports/{report_id}/download` with strict path-traversal containment (`resolve_report_file_path`).
+- Added `security_policy_url` validator restricting schemes to `http`/`https` (blocks `javascript:` XSS).
+- Added `POST /api/v1/disclosures/{disclosure_id}/acknowledge` (requiring `status == "sent"`).
+- Added `POST /api/v1/targets/{target_id}/retest` delegating to `create_scan_job` so revoked/expired authorizations block retests with HTTP 403.
 
-### Phase 6 implementation
-- Added `DomainObservation`, `Report`, `Disclosure`, and `PostureSnapshot` models in `backend/app/models/entities.py` and applied Alembic migration `0006_phase6_intel_automation`.
-- Built `backend/app/services/report_service.py` (dependency-free valid `%PDF-1.4` executive/technical report generator with SHA-256 hash stored in gitignored `backend/.reports/`).
-- Built `backend/app/services/automation_service.py` (passive discovery keeping `registered_at`/`first_seen_at`/`launch_estimate` separate & never triggering scans; human-approval-gated disclosures returning 403 on unapproved send; posture timeline snapshots).
-- Added `backend/app/workers/celery_app.py` (Celery/Redis broker config scaffold re-validating authorization at execution time).
-- Added API routes in `backend/app/api/v1/automation.py` (`/api/v1/discovery/observations`, `/api/v1/reports`, `/api/v1/disclosures*`, `/api/v1/posture/{target_id}/snapshots`).
-- Added `backend/tests/test_automation.py` covering passive discovery invariants, PDF generation, posture snapshots, and approval-gated disclosures.
+### Phase 7 implementation
+- Created typed API client `frontend/src/api.ts` consuming real `/api/v1/*` endpoints (no mock data).
+- Replaced single health card in `frontend/src/App.tsx` with a responsive 6-tab dashboard: Overview, Targets & Auth, Discovery (passive only), Scans & Findings, Reports & Disclosures (with Approve/Mark Sent actions and PDF download links), and Audit & Agents.
 
 ## Verification results
-- `alembic upgrade head`: applied `0006_phase6_intel_automation`.
 - `ruff check .`: passed (0 errors).
-- `pytest -v`: **30 passed** (27 Phase 1–5 + audit tests + 3 Phase 6 tests).
+- `pytest -v`: **30 passed** (including new PDF download and `javascript:` URL rejection assertions).
+- `npm run typecheck` & `npm run build` in `frontend/`: passed (0 errors, `dist/` built cleanly).
 
-## Next steps (Phase 7)
-1. Build end-to-end React + TypeScript dashboard connected to real `/api/v1/*` backend endpoints with navigation, tables, loading/empty/error states, and no mock production data.
+## Next steps (Phase 8)
+1. Add `.github/workflows/ci.yml` running backend `ruff` + `pytest` and frontend `typecheck` + `build`.
+2. Add monitoring config scaffold (`monitoring/`) and operational runbooks (backup/restore, migration, deployment, incident response, release checklist).

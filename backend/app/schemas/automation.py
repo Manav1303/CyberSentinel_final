@@ -1,6 +1,7 @@
 from datetime import datetime
+from urllib.parse import urlparse
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.models.entities import DisclosureStatus
 
@@ -16,6 +17,16 @@ class DomainObservationCreate(BaseModel):
     technology_fingerprints: list[str] = Field(default_factory=list)
     security_policy_url: str | None = Field(default=None, max_length=1024)
     public_security_contact: str | None = Field(default=None, max_length=320)
+
+    @field_validator("security_policy_url")
+    @classmethod
+    def validate_policy_url_scheme(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        parsed = urlparse(value.strip())
+        if parsed.scheme.lower() not in {"http", "https"} or not parsed.netloc:
+            raise ValueError("security_policy_url must be a valid http(s) URL.")
+        return value.strip()
 
 
 class DomainObservationRead(BaseModel):

@@ -1,6 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -29,7 +30,8 @@ from app.services.automation_service import (
     record_domain_observation,
     send_disclosure,
 )
-from app.services.report_service import generate_target_report
+from app.services.report_service import generate_target_report, resolve_report_file_path
+from app.services.scan_service import ScanPolicyError, create_scan_job
 
 router = APIRouter(tags=["automation"])
 
@@ -91,6 +93,22 @@ def list_reports(
     if target_id:
         stmt = stmt.where(Report.target_id == target_id)
     return list(db.scalars(stmt).all())
+
+
+@router.get("/reports/{report_id}/download")
+def download_report(report_id: str, db: Annotated[Session, Depends(get_db)]) -> FileResponse:
+    report = db.get(Report, report_id)
+    if report is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found.")
+    try:
+        file_path = resolve_report_file_path(report)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    return FileResponse(
+        path=str(file_path),
+        media_type="application/pdf",
+        filename=file_path.name,
+    )
 
 
 @router.post(
@@ -157,6 +175,28 @@ def list_disclosures(db: Annotated[Session, Depends(get_db)]) -> list[Disclosure
     return list(db.scalars(stmt).all())
 
 
+@router.post("/disclosures/{disclosure_id}/acknowledge", response_model=DisclosureRead)
+def acknowledge_disclosure(
+    disclosure_id: str, db: Annotated[Session, Depends(get_db)]
+) -> Disclosure:
+    from app.models.entities import DisclosureStatus
+
+    disclosure = db.get(Disclosure, disclosure_id)
+    if disclosure is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Disclosure not found."
+        )
+    if disclosure.status != DisclosureStatus.SENT:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Only sent disclosures can be acknowledged.",
+        )
+    disclosure.status = DisclosureStatus.ACKNOWLEDGED
+    db.commit()
+    db.refresh(disclosure)
+    return disclosure
+
+
 @router.post(
     "/posture/{target_id}/snapshots",
     response_model=PostureSnapshotRead,
@@ -183,3 +223,28 @@ def list_posture_snapshots(
         .order_by(PostureSnapshot.captured_at.desc())
     )
     return list(db.scalars(stmt).all())
+
+
+@router.post("/targets/{target_id}/retest", status_code=status.HTTP_201_CREATED)
+def schedule_authorized_retest(
+    target_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    scanner_name: str = "zap",
+    test_type: str = "zap_baseline",
+    requested_url: str = "http://localhost:3000/",
+) -> dict[str, str]:
+    """Schedule a retest scan ONLY if target authorization remains valid."""
+    try:
+        job = create_scan_job(
+            db,
+            target_id=target_id,
+            scanner_name=scanner_name,
+            test_type=test_type,
+            requested_url=requested_url,
+            actor="retest-scheduler",
+        )
+    except ScanPolicyError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)
+        ) from exc
+    return {"scan_job_id": job.id, "status": job.status.value}
