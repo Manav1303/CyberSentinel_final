@@ -1,35 +1,75 @@
-# CyberSentinel — Antigravity Build Pack (Phases 0–8)
+# CyberSentinel
 
-This pack is the consolidated implementation plan for **CyberSentinel**, an AI-powered website security intelligence, authorized vulnerability assessment, remediation and responsible-disclosure platform.
+AI-powered website security intelligence, authorized vulnerability assessment, remediation, and responsible-disclosure platform.
 
-## How to use this pack in Antigravity
-
-1. Extract this ZIP into the root of your `cybersentinel` repository (or open the extracted folder as the workspace).
-2. Start by asking Antigravity to read `AGENTS.md`, `PROJECT_MASTER.md`, `ROADMAP_0-8.md`, and `CURRENT_STATUS.md`.
-3. Implement **one phase at a time**. Do not ask the agent to build all phases in one pass.
-4. For each phase, have Antigravity inspect the existing repository first, propose a plan, implement the smallest vertical slice, run tests, and update the status/handover files.
-5. Keep this pack under version control. Treat these documents as the project's source of truth.
-
-## Important project boundary
+## Important Project Boundary
 
 Website discovery is passive intelligence and does **not** grant permission to scan. Active security testing is permitted only against:
-- intentionally vulnerable applications and infrastructure that the project owner controls; or
-- external assets with documented, current, explicit authorization and a validated scope.
+- intentionally vulnerable applications and infrastructure that the project owner controls (Lab Mode); or
+- external assets with documented, current, explicit authorization and a validated scope (Authorized Assessment Mode).
 
 No agent, LLM, scheduler, or scanner may bypass the authorization gateway. Public security contacts or disclosure policies are not permission to test.
 
-## Pack contents
+---
 
-- `AGENTS.md` — persistent instructions for Antigravity and coding agents.
-- `PROJECT_MASTER.md` — product definition, goals, non-goals and confirmed decisions.
-- `ROADMAP_0-8.md` — complete phase plan and dependencies.
-- `ARCHITECTURE.md` — system boundaries and main data flows.
-- `SECURITY_GUARDRAILS.md` — mandatory safety and operational controls.
-- `TECH_STACK.md` — selected stack and staged adoption.
-- `DATA_MODEL.md` — proposed core entities and invariants.
-- `ACCEPTANCE_CRITERIA.md` — phase exit criteria.
-- `CURRENT_STATUS.md` — project tracking template.
-- `ANTIGRAVITY_START_PROMPT.md` — first prompt to give Antigravity.
-- `phases/PHASE_0.md` … `phases/PHASE_8.md` — detailed phase briefs.
+## Local Development Setup (Phase 1)
 
-The original conversation described an eight-phase build (Phases 1–8). This pack adds **Phase 0: product definition and engineering readiness** so the working sequence is 0–8 without removing or renumbering the original eight implementation phases.
+### Prerequisites
+- Python 3.11+
+- Node.js 20+ & npm
+- Docker Desktop (for PostgreSQL 16 and Redis 7)
+
+### 1. Environment Configuration
+```powershell
+Copy-Item .env.example .env
+```
+Review `.env` if you need custom local ports or credentials. Never commit `.env`.
+
+### 2. Start Infrastructure (PostgreSQL & Redis)
+```powershell
+docker compose up -d
+docker compose ps
+```
+
+### 3. Backend Setup & Migrations
+```powershell
+python -m venv backend\.venv
+backend\.venv\Scripts\pip.exe install -r backend\requirements.txt
+
+# Apply Alembic migrations
+Set-Location backend
+.\.venv\Scripts\alembic.exe upgrade head
+
+# Run backend API (http://localhost:8000)
+.\.venv\Scripts\uvicorn.exe app.main:app --reload
+```
+
+### 4. Frontend Setup
+```powershell
+Set-Location frontend
+npm install
+npm run dev
+```
+Open `http://localhost:5173` in your browser to verify live connectivity to `GET /api/v1/health`.
+
+### 5. Verification Commands
+```powershell
+# Backend tests & lint
+Set-Location backend
+.\.venv\Scripts\pytest.exe
+.\.venv\Scripts\ruff.exe check .
+
+# Frontend typecheck & production build
+Set-Location frontend
+npm run typecheck
+npm run build
+```
+
+---
+
+## Documentation
+- [AGENTS.md](AGENTS.md) — engineering rules and mandatory cybersecurity guardrails.
+- [CURRENT_STATUS.md](CURRENT_STATUS.md) — current phase status and next task.
+- [HANDOVER.md](HANDOVER.md) — latest handover notes.
+- [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) — unresolved architectural/operational decisions.
+- `docs/` — `PROJECT_MASTER.md`, `ROADMAP_0-8.md`, `ARCHITECTURE.md`, `SECURITY_GUARDRAILS.md`, `TECH_STACK.md`, `DATA_MODEL.md`, `THREAT_MODEL.md`, `ACCEPTANCE_CRITERIA.md`, `PHASE_1_BACKLOG.md`, and `docs/phases/PHASE_0.md`–`PHASE_8.md`.
