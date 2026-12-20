@@ -197,6 +197,20 @@ export default function App() {
     }
   };
 
+  const handleAcknowledgeDisclosure = async (id: string) => {
+    setError(null);
+    try {
+      await apiRequest<DisclosureItem>(`/api/v1/disclosures/${id}/acknowledge`, {
+        method: "POST",
+      });
+      await loadAll();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not acknowledge disclosure.",
+      );
+    }
+  };
+
   const tabs: { id: TabId; label: string }[] = [
     { id: "overview", label: "Overview" },
     { id: "targets", label: `Targets (${targets.length})` },
@@ -470,6 +484,50 @@ export default function App() {
 
             <section className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/60">
               <div className="border-b border-slate-800 px-4 py-3 text-sm font-medium">
+                Scan Jobs ({scans.length})
+              </div>
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-slate-800 text-xs uppercase text-slate-400">
+                  <tr>
+                    <th className="px-4 py-3">Scanner</th>
+                    <th className="px-4 py-3">Test Type</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3">Target URL</th>
+                    <th className="px-4 py-3">Error / Note</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800">
+                  {scans.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="px-4 py-6 text-center text-slate-400">
+                        No scan jobs queued yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    scans.map((s) => (
+                      <tr key={s.id}>
+                        <td className="px-4 py-3 text-xs font-medium uppercase text-slate-200">
+                          {s.scanner_name}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-slate-400">{s.test_type}</td>
+                        <td className="px-4 py-3">
+                          <Badge value={s.status} />
+                        </td>
+                        <td className="px-4 py-3 font-mono text-xs text-slate-300">
+                          {s.requested_url}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-slate-400">
+                          {s.error_message ?? "—"}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </section>
+
+            <section className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/60">
+              <div className="border-b border-slate-800 px-4 py-3 text-sm font-medium">
                 Findings ({findings.length})
               </div>
               <table className="w-full text-left text-sm">
@@ -545,6 +603,8 @@ export default function App() {
                         <td className="px-4 py-3">
                           <a
                             href={`${API_BASE_URL}/api/v1/reports/${r.id}/download`}
+                            target="_blank"
+                            rel="noopener noreferrer"
                             className="text-xs font-medium text-sky-400 hover:underline"
                           >
                             Download PDF
@@ -602,6 +662,15 @@ export default function App() {
                               className="rounded border border-emerald-700 px-2 py-1 text-xs text-emerald-300 hover:bg-emerald-950"
                             >
                               Mark Sent
+                            </button>
+                          )}
+                          {d.status === "sent" && (
+                            <button
+                              type="button"
+                              onClick={() => void handleAcknowledgeDisclosure(d.id)}
+                              className="rounded border border-indigo-700 px-2 py-1 text-xs text-indigo-300 hover:bg-indigo-950"
+                            >
+                              Acknowledge
                             </button>
                           )}
                         </td>

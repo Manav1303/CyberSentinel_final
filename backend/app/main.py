@@ -8,6 +8,7 @@ from app.api.v1.authorizations import router as authorizations_router
 from app.api.v1.automation import router as automation_router
 from app.api.v1.health import router as health_router
 from app.api.v1.intelligence import router as intelligence_router
+from app.api.v1.metrics import router as metrics_router
 from app.api.v1.scans import router as scans_router
 from app.api.v1.targets import router as targets_router
 from app.core.config import get_settings
@@ -49,6 +50,7 @@ def create_app() -> FastAPI:
     application.include_router(agents_router, prefix=settings.api_v1_prefix)
     application.include_router(intelligence_router, prefix=settings.api_v1_prefix)
     application.include_router(automation_router, prefix=settings.api_v1_prefix)
+    application.include_router(metrics_router)
     logger.info("CyberSentinel API initialized (env=%s)", settings.app_env)
     return application
 
