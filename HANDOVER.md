@@ -1,35 +1,23 @@
 # Handover Notes
 
 **Last updated:** 2026-12-20  
-**Completed phase:** Phase 2 (gaps closed) & Phase 3 — Security Scanner Integration  
-**Next phase:** Phase 4 — Agentic AI Architecture
+**Completed phase:** Phase 4 — Agentic AI Architecture  
+**Next phase:** Phase 5 — RAG, Correlation & Remediation Intelligence
 
-## What was completed
-### Phase 2 gap fixes
-- Changed `TargetSafetyError` to inherit from `Exception` (not `ValueError`).
-- Added `validate_redirect_destination` in `backend/app/services/target_safety.py` to enforce SSRF/DNS checks and allowed-host scope on redirects.
-- Added audited `PATCH /api/v1/targets/{target_id}` (blocking direct `status="authorized"` bypass) and `DELETE /api/v1/targets/{target_id}`.
-- Added `GET /api/v1/authorizations` (filterable by `target_id`) and validated `scope_rule.expires_at <= authorization.expires_at` **before** inserting into the DB session.
-
-### Phase 3 implementation
-- Added `ScanJob`, `Evidence`, and `Finding` models in `backend/app/models/entities.py` and applied Alembic migration `0003_phase3_scans_findings`.
-- Built scanner adapter contract (`backend/app/scanners/base.py`), registry (`registry.py`), and adapters for `zap`, `semgrep`, `trivy`, and `gitleaks` with deterministic JSON parsers and hardened container/CLI command builders (no app secrets, no host Docker socket).
-- Built `backend/app/services/scan_service.py` with mandatory double authorization re-checking (at job creation and immediately before execution), SHA-256 raw evidence storage (`.evidence/` gitignored), and cancellation.
-- Added `/api/v1/scanners`, `/api/v1/scans`, `/api/v1/scans/{id}/execute`, `/api/v1/scans/{id}/cancel`, `/api/v1/scans/{id}/evidence`, and `/api/v1/findings`.
-- Added optional isolated `lab` profile (`bkimminich/juice-shop`) to `docker-compose.yml` bound to `127.0.0.1:3000`.
-- Added `backend/tests/test_scanners.py` covering parser normalization, passive-only blocking, execution-time revocation blocking, evidence/finding persistence, and cancellation.
+## What was done in Phase 4
+- Added `langgraph==0.2.69` to `backend/requirements.txt` and installed in `backend/.venv`.
+- Added LLM provider settings to `backend/app/core/config.py` and `.env.example` (`LLM_PROVIDER`, `OPENAI_*`, `OLLAMA_*`, timeout, retry, max output tokens).
+- Added `AgentRun` model in `backend/app/models/entities.py` and applied Alembic migration `0004_phase4_agent_runs`.
+- Implemented `OpenAIProvider` and `OllamaProvider` in `backend/app/agents/providers.py` (never logging secrets; explicit `LLMProviderError` when misconfigured or unreachable).
+- Implemented bounded 5-node LangGraph workflow in `backend/app/agents/workflow.py` (`analyze_finding` → `validate_evidence` → `assess_risk` → `propose_remediation` → `prepare_report`) with `<untrusted_scanner_evidence>` wrapping and strict `observed_evidence` vs `ai_inference` separation.
+- Implemented `backend/app/services/agent_service.py` and `backend/app/api/v1/agents.py` (`/api/v1/agents/investigate/{finding_id}`, `/api/v1/agents/runs`, `/api/v1/agents/runs/{run_id}`).
+- Added `backend/tests/test_agents.py` covering end-to-end LangGraph execution, prompt-injection resistance, failure traceability, and missing OpenAI key rejection.
 
 ## Verification results
-- `alembic upgrade head`: applied `0003_phase3_scans_findings`.
+- `alembic upgrade head`: applied `0004_phase4_agent_runs`.
 - `ruff check .`: passed (0 errors).
-- `pytest -v`: **19 passed** (11 Phase 1–2 tests + 2 new Phase 2 gap tests + 6 new Phase 3 tests).
-- `docker compose config --quiet`: passed.
+- `pytest -v`: **22 passed** (3 new Phase 4 tests + 19 Phase 1–3 tests).
 
-## Limitations / notes
-- Scanner adapters check `shutil.which(...)` explicitly and raise `ScannerExecutionError` if the tool/container runtime is unavailable (no fake success responses).
-- Live OWASP Juice Shop container is configured under `profiles: ["lab"]`; start it explicitly with `docker compose --profile lab up -d` when running live lab scans.
-
-## Next steps (Phase 4)
-1. Define `agent_runs` model and Alembic migration.
-2. Build provider-agnostic LLM interface (OpenAI API + Ollama/local).
-3. Implement bounded LangGraph triage/analysis workflow over stored findings, explicitly separating observed evidence from AI inference.
+## Next steps (Phase 5)
+1. Resolve `OQ-02` (Qdrant vs pgvector; or implement lightweight relational/vector-ready abstraction).
+2. Add knowledge base ingestion with provenance, retrieval integration, explainable vulnerability correlations, and framework-aware remediation guidance.

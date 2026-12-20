@@ -2,8 +2,8 @@
 
 **Project:** CyberSentinel  
 **Working sequence:** Phases 0–8  
-**Current phase:** Phase 3 — Security Scanner Integration (Completed)  
-**Implementation status:** Remaining Phase 2 gaps closed; Phase 3 scanner adapter contract, ZAP/Semgrep/Trivy/Gitleaks adapters, Alembic migration (`0003_phase3_scans_findings`), double authorization gate, SHA-256 evidence persistence, isolated Juice Shop Compose profile, and tests are implemented and verified.  
+**Current phase:** Phase 4 — Agentic AI Architecture (Completed)  
+**Implementation status:** Phase 4 bounded LangGraph investigation workflow, hybrid OpenAI/Ollama provider abstraction, Alembic migration (`0004_phase4_agent_runs`), prompt-injection defenses, evidence-vs-inference separation, API routes, and tests are implemented and verified.  
 **Last updated:** 2026-12-20
 
 ## Confirmed decisions
@@ -14,21 +14,22 @@
 - REST API versioning convention: `/api/v1/...`.
 - Discovery is strictly independent from authorization and active scanning.
 
-## Completed (Phases 0–3)
+## Completed (Phases 0–4)
 - [x] Phase 0: Monorepo docs, `docs/THREAT_MODEL.md`, `docs/PHASE_1_BACKLOG.md`, `OPEN_QUESTIONS.md`, Git repo initialized.
 - [x] Phase 1: Docker Compose (PostgreSQL 16 + Redis 7), FastAPI backend (`/api/v1/health`), Alembic baseline, React + TypeScript + Vite frontend.
-- [x] Phase 2 (complete): `targets` full CRUD (`POST/GET/PATCH/DELETE` with direct-authorize bypass blocked), `authorizations` listing + scope-expiry validation, `validate_redirect_destination` SSRF/scope helper, `TargetSafetyError(Exception)`, deny-by-default authorization gateway, and audit logs.
-- [x] Phase 3: `scan_jobs`, `evidence`, and `findings` models + migration `0003_phase3_scans_findings`.
-- [x] Phase 3: Scanner adapter contract + `zap`, `semgrep`, `trivy`, and `gitleaks` adapters with hardened isolation commands and deterministic JSON parsers.
-- [x] Phase 3: Double authorization gate (`create_scan_job` and `execute_scan_job`), SHA-256 raw evidence storage (`.evidence/` gitignored), cancellation, and `/api/v1/scanners`, `/api/v1/scans`, `/api/v1/findings`.
-- [x] Phase 3: Optional isolated `lab` profile (`bkimminich/juice-shop`) in `docker-compose.yml` bound to `127.0.0.1:3000`.
-- [x] Verification: `alembic upgrade head`, `ruff check .` (0 errors), `pytest -v` (19 passed).
+- [x] Phase 2: Targets full CRUD, authorizations + scope rules, redirect/SSRF/DNS validation, deny-by-default authorization gateway, and audit logs.
+- [x] Phase 3: `scan_jobs`, `evidence`, `findings` models + migration `0003_phase3_scans_findings`, ZAP/Semgrep/Trivy/Gitleaks adapters, double authorization gate, SHA-256 raw evidence storage, optional `juice-shop` lab Compose profile.
+- [x] Phase 4: `agent_runs` model + migration `0004_phase4_agent_runs`.
+- [x] Phase 4: `OpenAIProvider` and `OllamaProvider` abstraction with timeout, retries, token/latency tracking, and explicit failure handling (`backend/app/agents/providers.py`).
+- [x] Phase 4: Bounded 5-node LangGraph DAG (`analyze_finding` → `validate_evidence` → `assess_risk` → `propose_remediation` → `prepare_report`) with `<untrusted_scanner_evidence>` prompt-injection delimiters and zero write/auth/scan tools.
+- [x] Phase 4: `/api/v1/agents/investigate/{finding_id}`, `/api/v1/agents/runs`, `/api/v1/agents/runs/{run_id}`.
+- [x] Verification: `alembic upgrade head`, `ruff check .` (0 errors), `pytest -v` (22 passed).
 
-## Pending (Next: Phase 4)
-- [ ] LangGraph bounded workflow operating on stored findings/evidence.
-- [ ] Configurable hybrid LLM provider interface (OpenAI API + Ollama/local).
-- [ ] Evidence vs inference separation and traceable `agent_runs` persistence.
-- [ ] Note on live scanner execution: ZAP/Semgrep/Trivy/Gitleaks binaries are not assumed pre-installed on host; adapters report explicit availability status and execute cleanly when Docker/CLI tools are available.
+## Pending (Next: Phase 5)
+- [ ] Security knowledge ingestion with source provenance (RAG).
+- [ ] Evaluate Qdrant vs pgvector (`OQ-02`).
+- [ ] Vulnerability correlation engine & explainable risk scoring.
+- [ ] Framework-aware grounded remediation recommendations and evaluation dataset.
 
 ## Next task
-Start **Phase 4 — Agentic AI Architecture** upon user approval.
+Start **Phase 5 — RAG, Correlation & Remediation Intelligence** upon user approval.

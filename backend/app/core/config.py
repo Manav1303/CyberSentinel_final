@@ -22,6 +22,17 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     lab_allowlist_hosts: list[str] = ["localhost", "127.0.0.1", "juice-shop"]
 
+    # Phase 4 LLM Provider Configuration (hybrid OpenAI + local Ollama)
+    llm_provider: str = "ollama"  # "openai" | "ollama"
+    openai_api_key: str | None = None
+    openai_model: str = "gpt-4o-mini"
+    openai_base_url: str = "https://api.openai.com/v1"
+    ollama_base_url: str = "http://localhost:11434"
+    ollama_model: str = "llama3.1:8b"
+    llm_timeout_seconds: int = 30
+    llm_max_retries: int = 2
+    llm_max_output_tokens: int = 1024
+
     model_config = SettingsConfigDict(
         env_file=str(ROOT_ENV_FILE),
         env_file_encoding="utf-8",
