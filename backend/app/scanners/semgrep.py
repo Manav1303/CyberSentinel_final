@@ -15,16 +15,25 @@ class SemgrepAdapter(ScannerAdapter):
     supported_test_types = ("sast", "semgrep")
 
     def is_available(self) -> bool:
-        return shutil.which("semgrep") is not None
+        return shutil.which("semgrep") is not None or shutil.which("docker") is not None
 
     def build_command(
         self, target_url: str, profile: str, *, max_requests_per_minute: int
     ) -> list[str]:
+        config = "auto" if profile == "baseline" else profile
+        if shutil.which("semgrep") is not None:
+            return ["semgrep", "scan", "--config", config, "--json", "--quiet", target_url]
         return [
+            "docker",
+            "run",
+            "--rm",
+            "--cap-drop=ALL",
+            "--security-opt=no-new-privileges",
+            "semgrep/semgrep:latest",
             "semgrep",
             "scan",
             "--config",
-            "auto" if profile == "baseline" else profile,
+            config,
             "--json",
             "--quiet",
             target_url,

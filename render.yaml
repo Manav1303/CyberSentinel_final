@@ -1,0 +1,46 @@
+# Render Blueprint for CyberSentinel (staging / controlled deployment)
+services:
+  - type: web
+    name: cybersentinel-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: APP_ENV
+        value: staging
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OIDC_ISSUER_URL
+        sync: false
+      - key: OIDC_CLIENT_ID
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: cybersentinel-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: cybersentinel-redis
+          property: connectionString
+
+  - type: web
+    name: cybersentinel-web
+    runtime: docker
+    dockerfilePath: ./frontend/Dockerfile
+    dockerContext: ./frontend
+    envVars:
+      - key: VITE_API_BASE_URL
+        sync: false
+
+  - type: redis
+    name: cybersentinel-redis
+    plan: free
+    maxmemoryPolicy: noeviction
+
+databases:
+  - name: cybersentinel-db
+    plan: free

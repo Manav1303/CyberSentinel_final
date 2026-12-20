@@ -194,6 +194,18 @@ def test_openai_provider_requires_api_key() -> None:
         provider.generate_json("sys", "user")
 
 
+def test_gemini_provider_requires_api_key() -> None:
+    from app.agents.providers import GeminiProvider
+
+    provider = GeminiProvider(
+        api_key=None,
+        model="gemini-2.0-flash",
+        base_url="https://generativelanguage.googleapis.com/v1beta",
+    )
+    with pytest.raises(LLMProviderError, match="GEMINI_API_KEY"):
+        provider.generate_json("sys", "user")
+
+
 def test_false_positive_fixture_and_token_budget_guard(
     client: TestClient, db_session: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:

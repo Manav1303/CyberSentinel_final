@@ -15,13 +15,12 @@ class GitleaksAdapter(ScannerAdapter):
     supported_test_types = ("secrets", "gitleaks")
 
     def is_available(self) -> bool:
-        return shutil.which("gitleaks") is not None
+        return shutil.which("gitleaks") is not None or shutil.which("docker") is not None
 
     def build_command(
         self, target_url: str, profile: str, *, max_requests_per_minute: int
     ) -> list[str]:
-        return [
-            "gitleaks",
+        args = [
             "detect",
             "--source",
             target_url,
@@ -31,6 +30,17 @@ class GitleaksAdapter(ScannerAdapter):
             "/dev/stdout",
             "--redact",
             "--no-banner",
+        ]
+        if shutil.which("gitleaks") is not None:
+            return ["gitleaks", *args]
+        return [
+            "docker",
+            "run",
+            "--rm",
+            "--cap-drop=ALL",
+            "--security-opt=no-new-privileges",
+            "zricethezav/gitleaks:latest",
+            *args,
         ]
 
     def parse_output(self, raw_json: str) -> list[NormalizedFinding]:

@@ -22,8 +22,11 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     lab_allowlist_hosts: list[str] = ["localhost", "127.0.0.1", "juice-shop"]
 
-    # Phase 4 LLM Provider Configuration (hybrid OpenAI + local Ollama)
-    llm_provider: str = "ollama"  # "openai" | "ollama"
+    # Phase 4 LLM Provider Configuration (Google AI Studio / OpenAI / local Ollama)
+    llm_provider: str = "gemini"  # "gemini" | "openai" | "ollama"
+    gemini_api_key: str | None = None
+    gemini_model: str = "gemini-2.0-flash"
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
     openai_api_key: str | None = None
     openai_model: str = "gpt-4o-mini"
     openai_base_url: str = "https://api.openai.com/v1"
@@ -33,6 +36,11 @@ class Settings(BaseSettings):
     llm_max_retries: int = 2
     llm_max_output_tokens: int = 1024
     llm_max_total_tokens: int = 16000
+
+    # OAuth / OIDC Configuration (Option B — configure when connecting identity provider)
+    oidc_issuer_url: str | None = None
+    oidc_client_id: str | None = None
+    oidc_audience: str | None = None
 
     model_config = SettingsConfigDict(
         env_file=str(ROOT_ENV_FILE),

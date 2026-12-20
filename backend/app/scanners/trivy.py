@@ -15,14 +15,22 @@ class TrivyAdapter(ScannerAdapter):
     supported_test_types = ("sca", "container", "iac", "trivy")
 
     def is_available(self) -> bool:
-        return shutil.which("trivy") is not None
+        return shutil.which("trivy") is not None or shutil.which("docker") is not None
 
     def build_command(
         self, target_url: str, profile: str, *, max_requests_per_minute: int
     ) -> list[str]:
+        mode = "fs" if profile == "baseline" else profile
+        if shutil.which("trivy") is not None:
+            return ["trivy", mode, "--format", "json", "--quiet", target_url]
         return [
-            "trivy",
-            "fs" if profile == "baseline" else profile,
+            "docker",
+            "run",
+            "--rm",
+            "--cap-drop=ALL",
+            "--security-opt=no-new-privileges",
+            "aquasec/trivy:latest",
+            mode,
             "--format",
             "json",
             "--quiet",

@@ -86,6 +86,7 @@ export interface DisclosureItem {
   finding_id: string;
   recipient: string;
   subject: string;
+  body: string;
   status: "draft" | "approved" | "sent" | "acknowledged" | "closed";
   approved_by: string | null;
   created_at: string;

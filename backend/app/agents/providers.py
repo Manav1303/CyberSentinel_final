@@ -177,9 +177,79 @@ class OllamaProvider(LLMProvider):
         raise LLMProviderError(f"Ollama request failed after retries: {last_error}")
 
 
+class GeminiProvider(LLMProvider):
+    """Google AI Studio (Gemini) REST JSON-mode provider."""
+
+    provider_name = "gemini"
+
+    def __init__(self, *, api_key: str | None, model: str, base_url: str) -> None:
+        self._api_key = api_key
+        self.model_name = model
+        self._base_url = base_url.rstrip("/")
+
+    def generate_json(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        *,
+        timeout_seconds: int = 30,
+        max_tokens: int = 1024,
+        max_retries: int = 2,
+    ) -> LLMResponse:
+        if not self._api_key:
+            raise LLMProviderError(
+                "GEMINI_API_KEY is not configured; cannot call Google AI Studio provider."
+            )
+
+        url = f"{self._base_url}/models/{self.model_name}:generateContent"
+        headers = {
+            "x-goog-api-key": self._api_key,
+            "Content-Type": "application/json",
+        }
+        payload = {
+            "systemInstruction": {"parts": [{"text": system_prompt}]},
+            "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
+            "generationConfig": {
+                "responseMimeType": "application/json",
+                "maxOutputTokens": max_tokens,
+            },
+        }
+        last_error: Exception | None = None
+
+        for attempt in range(max_retries + 1):
+            start = time.perf_counter()
+            try:
+                with httpx.Client(timeout=timeout_seconds) as client:
+                    resp = client.post(url, json=payload, headers=headers)
+                resp.raise_for_status()
+                body = resp.json()
+                content = body["candidates"][0]["content"]["parts"][0]["text"]
+                parsed = json.loads(content)
+                usage = body.get("usageMetadata") or {}
+                latency_ms = int((time.perf_counter() - start) * 1000)
+                return LLMResponse(
+                    data=parsed if isinstance(parsed, dict) else {"result": parsed},
+                    prompt_tokens=int(usage.get("promptTokenCount", 0)),
+                    completion_tokens=int(usage.get("candidatesTokenCount", 0)),
+                    latency_ms=latency_ms,
+                )
+            except (httpx.HTTPError, KeyError, IndexError, json.JSONDecodeError) as exc:
+                last_error = exc
+                if attempt >= max_retries:
+                    break
+
+        raise LLMProviderError(f"Gemini request failed after retries: {last_error}")
+
+
 def get_llm_provider() -> LLMProvider:
     settings = get_settings()
     choice = settings.llm_provider.strip().lower()
+    if choice == "gemini":
+        return GeminiProvider(
+            api_key=settings.gemini_api_key,
+            model=settings.gemini_model,
+            base_url=settings.gemini_base_url,
+        )
     if choice == "openai":
         return OpenAIProvider(
             api_key=settings.openai_api_key,
@@ -192,5 +262,6 @@ def get_llm_provider() -> LLMProvider:
             model=settings.ollama_model,
         )
     raise LLMProviderError(
-        f"Unsupported LLM_PROVIDER '{settings.llm_provider}'. Expected 'openai' or 'ollama'."
+        f"Unsupported LLM_PROVIDER '{settings.llm_provider}'. "
+        "Expected 'gemini', 'openai', or 'ollama'."
     )

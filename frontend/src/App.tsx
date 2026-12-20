@@ -920,49 +920,71 @@ export default function App() {
           )}
 
           {tab === "disclosures" && (
-            <DataTable
-              headers={["Subject", "Recipient", "Status", "Approved By", "Actions"]}
-              empty="No disclosure drafts pending."
-              rowCount={disclosures.length}
-            >
-              {disclosures.map((d) => (
-                <tr key={d.id} className="hover:bg-[#22242a]">
-                  <td className="px-4 py-3 text-zinc-200">{d.subject}</td>
-                  <td className="px-4 py-3 text-xs text-zinc-300">{d.recipient}</td>
-                  <td className="px-4 py-3"><Badge value={d.status} /></td>
-                  <td className="px-4 py-3 text-xs text-zinc-400">{d.approved_by ?? "—"}</td>
-                  <td className="space-x-2 px-4 py-3">
-                    {d.status === "draft" && (
+            <div className="space-y-4">
+              {disclosures.some((d) => d.status === "draft" || d.status === "approved") && (
+                <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+                  <strong className="font-semibold">Manual Send Required:</strong> Automatic
+                  outbound email is disabled. Review each drafted disclosure, copy the text, and
+                  send it manually to the verified target security contact before clicking{" "}
+                  <span className="font-medium">Mark Sent</span>.
+                </div>
+              )}
+              <DataTable
+                headers={["Subject", "Recipient", "Status", "Approved By", "Actions"]}
+                empty="No disclosure drafts pending."
+                rowCount={disclosures.length}
+              >
+                {disclosures.map((d) => (
+                  <tr key={d.id} className="hover:bg-[#22242a]">
+                    <td className="px-4 py-3 text-zinc-200">{d.subject}</td>
+                    <td className="px-4 py-3 text-xs text-zinc-300">{d.recipient}</td>
+                    <td className="px-4 py-3"><Badge value={d.status} /></td>
+                    <td className="px-4 py-3 text-xs text-zinc-400">{d.approved_by ?? "—"}</td>
+                    <td className="space-x-2 px-4 py-3">
                       <button
                         type="button"
-                        onClick={() => void handleDisclosureAction(d.id, "approve")}
-                        className="rounded border border-sky-500/40 px-2 py-1 text-xs text-sky-300 hover:bg-sky-500/10"
+                        onClick={() => {
+                          void navigator.clipboard?.writeText(
+                            `To: ${d.recipient}\nSubject: ${d.subject}\n\n${d.body}`,
+                          );
+                          setNotice(`Copied draft for ${d.recipient} to clipboard.`);
+                        }}
+                        className="rounded border border-[#3a3d46] px-2 py-1 text-xs text-zinc-200 hover:bg-[#2c2f37]"
                       >
-                        Approve
+                        Copy Draft
                       </button>
-                    )}
-                    {d.status === "approved" && (
-                      <button
-                        type="button"
-                        onClick={() => void handleDisclosureAction(d.id, "send")}
-                        className="rounded border border-emerald-500/40 px-2 py-1 text-xs text-emerald-300 hover:bg-emerald-500/10"
-                      >
-                        Mark Sent
-                      </button>
-                    )}
-                    {d.status === "sent" && (
-                      <button
-                        type="button"
-                        onClick={() => void handleDisclosureAction(d.id, "acknowledge")}
-                        className="rounded border border-indigo-500/40 px-2 py-1 text-xs text-indigo-300 hover:bg-indigo-500/10"
-                      >
-                        Acknowledge
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </DataTable>
+                      {d.status === "draft" && (
+                        <button
+                          type="button"
+                          onClick={() => void handleDisclosureAction(d.id, "approve")}
+                          className="rounded border border-sky-500/40 px-2 py-1 text-xs text-sky-300 hover:bg-sky-500/10"
+                        >
+                          Approve
+                        </button>
+                      )}
+                      {d.status === "approved" && (
+                        <button
+                          type="button"
+                          onClick={() => void handleDisclosureAction(d.id, "send")}
+                          className="rounded border border-emerald-500/40 px-2 py-1 text-xs text-emerald-300 hover:bg-emerald-500/10"
+                        >
+                          Mark Sent
+                        </button>
+                      )}
+                      {d.status === "sent" && (
+                        <button
+                          type="button"
+                          onClick={() => void handleDisclosureAction(d.id, "acknowledge")}
+                          className="rounded border border-indigo-500/40 px-2 py-1 text-xs text-indigo-300 hover:bg-indigo-500/10"
+                        >
+                          Acknowledge
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </DataTable>
+            </div>
           )}
 
           {tab === "audit" && (
