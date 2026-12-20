@@ -71,6 +71,14 @@ class RemediationReviewState(str, enum.Enum):
     REJECTED = "rejected"
 
 
+class DisclosureStatus(str, enum.Enum):
+    DRAFT = "draft"
+    APPROVED = "approved"
+    SENT = "sent"
+    ACKNOWLEDGED = "acknowledged"
+    CLOSED = "closed"
+
+
 def utcnow() -> datetime:
     return datetime.now(UTC)
 
@@ -422,5 +430,99 @@ class Remediation(Base):
         JSON, nullable=False, default=dict
     )
     created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+
+class DomainObservation(Base):
+    __tablename__ = "domain_observations"
+
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid.uuid4())
+    )
+    domain: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    source_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    registered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    first_seen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    observed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    launch_estimate: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    launch_estimate_source: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    launch_estimate_confidence: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    technology_fingerprints: Mapped[list[str]] = mapped_column(
+        JSON, nullable=False, default=list
+    )
+    security_policy_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    public_security_contact: Mapped[str | None] = mapped_column(String(320), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+
+class Report(Base):
+    __tablename__ = "reports"
+
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid.uuid4())
+    )
+    target_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("targets.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    report_type: Mapped[str] = mapped_column(String(64), nullable=False, default="executive")
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    storage_reference: Mapped[str] = mapped_column(String(1024), nullable=False)
+    sha256_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+
+class Disclosure(Base):
+    __tablename__ = "disclosures"
+
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid.uuid4())
+    )
+    finding_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("findings.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    recipient: Mapped[str] = mapped_column(String(320), nullable=False)
+    subject: Mapped[str] = mapped_column(String(512), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[DisclosureStatus] = mapped_column(
+        Enum(DisclosureStatus, native_enum=False, length=32),
+        nullable=False,
+        default=DisclosureStatus.DRAFT,
+    )
+    approved_by: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+
+class PostureSnapshot(Base):
+    __tablename__ = "posture_snapshots"
+
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid.uuid4())
+    )
+    target_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("targets.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    total_findings: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    open_findings: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    resolved_findings: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    critical_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    high_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    medium_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    low_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    captured_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow
     )

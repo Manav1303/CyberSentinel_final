@@ -1,0 +1,186 @@
+from collections.abc import Generator
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.database.session import Base, get_db
+from app.main import app
+from app.models.entities import (
+    Finding,
+    FindingSeverity,
+    OperatingMode,
+    ScanJob,
+    ScanJobStatus,
+    Target,
+    TargetStatus,
+)
+from app.services import report_service
+
+
+@pytest.fixture
+def db_session() -> Generator[Session, None, None]:
+    engine = create_engine(
+        "sqlite+pysqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(bind=engine)
+    TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    session = TestingSessionLocal()
+    try:
+        yield session
+    finally:
+        session.close()
+        Base.metadata.drop_all(bind=engine)
+
+
+@pytest.fixture
+def client(
+    db_session: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Generator[TestClient, None, None]:
+    def override_get_db() -> Generator[Session, None, None]:
+        yield db_session
+
+    monkeypatch.setattr(report_service, "REPORTS_DIR", tmp_path / "reports")
+    app.dependency_overrides[get_db] = override_get_db
+    with TestClient(app) as test_client:
+        yield test_client
+    app.dependency_overrides.clear()
+
+
+def _seed_target_and_finding(db_session: Session) -> tuple[Target, Finding]:
+    target = Target(
+        canonical_url="http://localhost:3000/",
+        hostname="localhost",
+        owner_name="Lab Owner",
+        organization_name="CyberSentinel Lab",
+        mode=OperatingMode.LAB,
+        status=TargetStatus.PASSIVE_ONLY,
+    )
+    db_session.add(target)
+    db_session.flush()
+
+    scan = ScanJob(
+        target_id=target.id,
+        scanner_name="zap",
+        test_type="zap_baseline",
+        profile="baseline",
+        requested_url="http://localhost:3000/",
+        status=ScanJobStatus.COMPLETED,
+    )
+    db_session.add(scan)
+    db_session.flush()
+
+    finding = Finding(
+        scan_job_id=scan.id,
+        target_id=target.id,
+        scanner_name="zap",
+        rule_id="10021",
+        title="Missing Security Header",
+        description="Header missing.",
+        severity=FindingSeverity.LOW,
+        confidence="medium",
+        cwe_id="CWE-693",
+        location="http://localhost:3000/",
+    )
+    db_session.add(finding)
+    db_session.commit()
+    return target, finding
+
+
+def test_passive_discovery_separates_dates_and_never_creates_scans(
+    client: TestClient,
+) -> None:
+    reg = datetime(2026, 1, 1, tzinfo=UTC)
+    seen = datetime(2026, 2, 1, tzinfo=UTC)
+    est = datetime(2026, 2, 10, tzinfo=UTC)
+
+    obs1 = client.post(
+        "/api/v1/discovery/observations",
+        json={
+            "domain": "NEW-EXAMPLE.COM.",
+            "source_name": "ct-logs",
+            "registered_at": reg.isoformat(),
+            "first_seen_at": seen.isoformat(),
+            "launch_estimate": est.isoformat(),
+            "launch_estimate_source": "first-http-200",
+            "launch_estimate_confidence": "medium",
+            "technology_fingerprints": ["nginx", "react"],
+            "public_security_contact": "security@new-example.com",
+        },
+    )
+    assert obs1.status_code == 201
+    assert obs1.json()["domain"] == "new-example.com"
+
+    # Re-observation preserves earliest first_seen_at
+    obs2 = client.post(
+        "/api/v1/discovery/observations",
+        json={"domain": "new-example.com", "source_name": "rdap"},
+    )
+    assert obs2.status_code == 201
+    assert obs2.json()["first_seen_at"] == obs1.json()["first_seen_at"]
+
+    # Discovery MUST NOT create targets or scan jobs
+    assert client.get("/api/v1/targets").json() == []
+    assert client.get("/api/v1/scans").json() == []
+
+
+def test_pdf_report_generation_and_posture_snapshot(
+    client: TestClient, db_session: Session, tmp_path: Path
+) -> None:
+    target, _ = _seed_target_and_finding(db_session)
+
+    rep = client.post("/api/v1/reports", json={"target_id": target.id, "report_type": "executive"})
+    assert rep.status_code == 201
+    body = rep.json()
+    assert body["version"] == 1
+    assert len(body["sha256_hash"]) == 64
+
+    pdf_files = list((tmp_path / "reports").glob("*.pdf"))
+    assert len(pdf_files) == 1
+    assert pdf_files[0].read_bytes().startswith(b"%PDF-1.4")
+
+    snap = client.post(f"/api/v1/posture/{target.id}/snapshots")
+    assert snap.status_code == 201
+    assert snap.json()["total_findings"] == 1
+    assert snap.json()["low_count"] == 1
+
+
+def test_disclosure_blocks_unapproved_send(
+    client: TestClient, db_session: Session
+) -> None:
+    _, finding = _seed_target_and_finding(db_session)
+
+    draft = client.post(
+        "/api/v1/disclosures",
+        json={
+            "finding_id": finding.id,
+            "recipient": "security@example.com",
+            "subject": "Security Finding Draft",
+            "body": "Evidence-backed draft awaiting human review.",
+        },
+    )
+    assert draft.status_code == 201
+    disc_id = draft.json()["id"]
+    assert draft.json()["status"] == "draft"
+
+    # Attempt to send without approval MUST be blocked (403)
+    blocked = client.post(f"/api/v1/disclosures/{disc_id}/send")
+    assert blocked.status_code == 403
+
+    # Approve explicitly, then send
+    approved = client.post(
+        f"/api/v1/disclosures/{disc_id}/approve",
+        json={"approved_by": "security-lead@cybersentinel.local"},
+    )
+    assert approved.status_code == 200
+    assert approved.json()["status"] == "approved"
+
+    sent = client.post(f"/api/v1/disclosures/{disc_id}/send")
+    assert sent.status_code == 200
+    assert sent.json()["status"] == "sent"
