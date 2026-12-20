@@ -2,8 +2,8 @@
 
 **Project:** CyberSentinel  
 **Working sequence:** Phases 0–8  
-**Current phase:** Phase 1 — Foundation & Environment Setup (Completed)  
-**Implementation status:** Phase 1 foundation is running and verified (FastAPI, React + TypeScript + Vite, PostgreSQL 16 + Redis 7 via Docker Compose, Alembic baseline migration, and smoke tests).  
+**Current phase:** Phase 2 — Target, Inventory & Authorization Management (Completed)  
+**Implementation status:** Phase 2 models, Alembic migration (`0002_phase2_targets_auth_audit`), SSRF/DNS target safety, deny-by-default authorization gateway, API routes, audit logs, and tests are implemented and verified.  
 **Last updated:** 2026-12-20
 
 ## Confirmed decisions
@@ -14,18 +14,20 @@
 - REST API versioning convention: `/api/v1/...`.
 - Discovery is strictly independent from authorization and active scanning.
 
-## Completed (Phase 0 & Phase 1)
+## Completed (Phases 0–2)
 - [x] Phase 0: Monorepo docs, `docs/THREAT_MODEL.md`, `docs/PHASE_1_BACKLOG.md`, `OPEN_QUESTIONS.md`, Git repo initialized and pushed.
-- [x] Phase 1: `docker-compose.yml` for PostgreSQL 16 (port 5433) and Redis 7 (port 6379).
-- [x] Phase 1: FastAPI backend (`backend/`) with centralized config, JSON logging, `GET /api/v1/health`, SQLAlchemy + Alembic baseline migration (`0001_initial_baseline`).
-- [x] Phase 1: React + TypeScript + Vite + Tailwind CSS frontend (`frontend/`) with live API health check.
-- [x] Phase 1: `ruff`, `pytest` (2 passed), live DB health check (`200 OK`), `tsc --noEmit`, and `vite build` verified.
+- [x] Phase 1: Docker Compose (PostgreSQL 16 + Redis 7), FastAPI backend (`/api/v1/health`), Alembic baseline, React + TypeScript + Vite frontend.
+- [x] Phase 2: `targets`, `authorizations`, `scope_rules`, and `audit_logs` models + migration `0002_phase2_targets_auth_audit`.
+- [x] Phase 2: SSRF/DNS/prohibited-IP validation and Lab Mode allowlist (`backend/app/services/target_safety.py`).
+- [x] Phase 2: Deny-by-default server-side authorization decision service (`backend/app/services/authorization_service.py`).
+- [x] Phase 2: `/api/v1/targets`, `/api/v1/authorizations`, `/api/v1/authorizations/check`, `/api/v1/authorizations/{id}/revoke`, and `/api/v1/audit-logs`.
+- [x] Phase 2: `ruff check .` (0 errors) and `pytest -v` (11 passed).
 
-## Pending (Next: Phase 2)
-- [ ] Target registration & inventory models, migrations, and API routes.
-- [ ] Operating modes (Lab Mode vs Authorized Assessment Mode) and target statuses.
-- [ ] Authorization evidence, scope rules, SSRF/DNS validation, and server-side authorization decision service.
-- [ ] Audit logging for authorization and scope decisions.
+## Pending (Next: Phase 3)
+- [ ] OWASP ZAP isolated lab scanner adapter & worker execution.
+- [ ] Semgrep, Trivy, and Gitleaks scanner adapters.
+- [ ] Normalized finding schema & immutable raw evidence storage.
+- [ ] Rate limits, timeouts, cancellation, and error handling.
 
 ## Next task
-Start **Phase 2 — Target, Inventory & Authorization Management** upon user approval.
+Start **Phase 3 — Security Scanner Integration** upon user approval.

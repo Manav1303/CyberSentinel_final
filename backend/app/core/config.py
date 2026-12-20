@@ -20,6 +20,7 @@ class Settings(BaseSettings):
         "postgresql+psycopg://cybersentinel:change-me-local-only@localhost:5433/cybersentinel"
     )
     redis_url: str = "redis://localhost:6379/0"
+    lab_allowlist_hosts: list[str] = ["localhost", "127.0.0.1", "juice-shop"]
 
     model_config = SettingsConfigDict(
         env_file=str(ROOT_ENV_FILE),
