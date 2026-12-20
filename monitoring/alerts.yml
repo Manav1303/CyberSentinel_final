@@ -1,0 +1,20 @@
+groups:
+  - name: cybersentinel_alerts
+    rules:
+      - alert: CyberSentinelApiDown
+        expr: up{job="cybersentinel-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "CyberSentinel API is unreachable"
+          description: "Prometheus failed to scrape /metrics from cybersentinel-api for 1 minute."
+
+      - alert: CyberSentinelFindingsSpike
+        expr: delta(cybersentinel_findings_total[15m]) > 25
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Unusual spike in CyberSentinel findings"
+          description: "More than 25 new findings were recorded in the last 15 minutes."

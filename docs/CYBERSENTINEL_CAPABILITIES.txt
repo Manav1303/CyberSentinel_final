@@ -1,0 +1,152 @@
+================================================================================
+CYBERSENTINEL — CURRENT FUNCTIONALITIES & AUTHORIZED TEST TYPES
+================================================================================
+
+IMPORTANT BOUNDARY
+------------------
+CyberSentinel is NOT an unrestricted attack tool. It does NOT perform
+unauthorized attacks on arbitrary websites. Active security testing is
+strictly blocked unless:
+  1. The target is in isolated Lab Mode (allowlist: localhost, 127.0.0.1,
+     juice-shop — e.g., your own local OWASP Juice Shop container); OR
+  2. The target is in Authorized Assessment Mode with documented, current,
+     verified permission, explicit scope rules, rate limits, and expiry.
+
+Passive discovery never grants permission to scan.
+
+================================================================================
+1. CURRENT FUNCTIONALITIES IN THE PROJECT (PHASES 0–8)
+================================================================================
+
+A. Target Inventory & Authorization Gateway (Phase 2)
+   - Register, list, view, update, and delete targets (/api/v1/targets).
+   - Every target starts as "passive_only" (cannot be scanned).
+   - Direct bypass via PATCH status="authorized" is rejected (HTTP 400).
+   - Store authorization evidence, verifier, validity window, expiry, and
+     scope rules (allowed_hosts, allowed_paths, excluded_paths,
+     allowed_test_types, max_requests_per_minute, max_concurrency).
+   - Server-side deny-by-default check (/api/v1/authorizations/check).
+   - Revoke authorization immediately (/api/v1/authorizations/{id}/revoke).
+   - SSRF, DNS-rebinding, and redirect-destination validation: blocks
+     loopback, private, link-local, cloud metadata (169.254.169.254),
+     multicast, and reserved IPs unless explicitly allowlisted in Lab Mode.
+   - Immutable audit log (/api/v1/audit-logs) recording every target,
+     authorization, scan, disclosure, and allow/deny decision.
+
+B. Security Scanner Integration & Evidence Store (Phase 3)
+   - Common scanner adapter contract with hardened subprocess environment
+     (no app secrets leaked), timeouts, and 10 MB output cap.
+   - Double authorization gate: checked at scan job creation AND again
+     immediately before scanner execution (blocks revoked/expired jobs).
+   - Normalized Finding schema (severity, confidence, CWE/CVE, location,
+     remediation hint) and SHA-256-hashed immutable raw evidence storage.
+   - Job cancellation (/api/v1/scans/{id}/cancel) and authorized retest
+     scheduling (/api/v1/targets/{id}/retest).
+   - Optional isolated OWASP Juice Shop lab target in docker-compose.yml
+     (--profile lab, bound to 127.0.0.1:3000).
+
+C. Bounded Agentic AI Workflow (Phase 4)
+   - 5-node LangGraph DAG (/api/v1/agents/investigate/{finding_id}):
+       1. Finding Analysis Agent
+       2. Evidence Validation Agent (flags insufficient/false-positive proof)
+       3. Risk Assessment Agent
+       4. Remediation Proposal Agent
+       5. Deterministic Report Assembly (separates observed_evidence vs
+          ai_inference)
+   - Hybrid LLM provider abstraction: OpenAI API and local Ollama.
+   - Prompt-injection delimiters (<untrusted_scanner_evidence>) and zero
+     write/auth/scan tools exposed to the LLM.
+   - Token budget guard, estimated cost tracking, and traceable AgentRun
+     history (/api/v1/agents/runs).
+
+D. RAG, Correlation & Remediation Intelligence (Phase 5)
+   - Provenance-preserving security knowledge ingestion & search
+     (/api/v1/knowledge/documents, /api/v1/knowledge/search).
+   - Duplicate, shared-root-cause (same CWE), and same-location finding
+     correlation (/api/v1/findings/correlate).
+   - Explainable contextual risk scoring (0.0–10.0) with visible risk factors;
+     unknown CWE/CVE mappings remain explicitly "unknown".
+   - Framework-aware remediation proposals (fastapi, react, express, generic)
+     requiring human developer review (/api/v1/remediations/{id}/review).
+
+E. Passive Website Intelligence & Automation (Phase 6)
+   - Passive domain observation recording (/api/v1/discovery/observations)
+     storing registered_at, first_seen_at, and launch_estimate separately
+     with provenance and confidence. Never creates targets or scans.
+   - Pure-Python %PDF-1.4 report generation & safe download endpoint
+     (/api/v1/reports, /api/v1/reports/{id}/download).
+   - Draft-only responsible disclosure workflow (draft -> approve -> send ->
+     acknowledge); sending without explicit human approval returns HTTP 403.
+   - Security posture timeline snapshots (/api/v1/posture/{target_id}/snapshots).
+   - Celery + Redis worker scaffold for scheduled authorized assessments.
+
+F. Dark SOC Dashboard & Production Engineering (Phases 7–8)
+   - Responsive dark SOC React + TypeScript dashboard connected to real APIs:
+     Global Security Score ring (A–F), Risk Status donut, Top Risks, Latest
+     Checks, Live Activity Feed with "Show Informational" toggle, and full
+     sidebar views for all modules.
+   - Hardened non-root backend/Dockerfile, multi-stage frontend/Dockerfile
+     with Nginx security headers, GitHub Actions CI (.github/workflows/ci.yml),
+     Prometheus /metrics endpoint, and ops runbooks/release checklist.
+
+================================================================================
+2. SUPPORTED AUTHORIZED SECURITY CHECKS / TEST TYPES
+================================================================================
+
+Below are the ONLY security test types currently integrated into CyberSentinel
+via its 4 scanner adapters (all require valid server-side authorization and
+matching allowed_test_types in scope_rules):
+
+1. OWASP ZAP Adapter ("zap")
+   Supported test types: zap_baseline, web_passive
+   What it checks (authorized web apps / isolated lab):
+     - Missing HTTP security headers (CSP, X-Content-Type-Options,
+       X-Frame-Options, HSTS, etc.)
+     - Insecure cookie flags (HttpOnly, Secure, SameSite)
+     - Information disclosure (server/framework version leaks, debug errors)
+     - Common passive web misconfigurations and CORS issues
+     - Baseline spider + passive alert checks against allowed host/paths
+   Note: Requires Docker and the ghcr.io/zaproxy/zaproxy:stable image.
+
+2. Semgrep Adapter ("semgrep")
+   Supported test types: sast, semgrep
+   What it checks (authorized source code):
+     - SQL injection patterns (CWE-89)
+     - Cross-Site Scripting (XSS) patterns (CWE-79)
+     - Unsafe deserialization, command injection, insecure crypto
+     - Broken auth/access-control patterns and framework misconfigurations
+   Note: Requires local `semgrep` CLI installed in PATH.
+
+3. Trivy Adapter ("trivy")
+   Supported test types: sca, container, iac, trivy
+   What it checks (authorized dependencies, containers, IaC):
+     - Known CVEs in application dependencies (requirements.txt, package.json)
+     - Vulnerable OS packages in Docker container images
+     - Infrastructure-as-Code (IaC) misconfigurations
+   Note: Requires local `trivy` CLI installed in PATH.
+
+4. Gitleaks Adapter ("gitleaks")
+   Supported test types: secrets, gitleaks
+   What it checks (authorized repositories):
+     - Hardcoded API keys, tokens, passwords, private keys (CWE-798)
+     - Runs with --redact so secret values are not stored in plain text
+   Note: Requires local `gitleaks` CLI installed in PATH.
+
+================================================================================
+3. WHAT IS NOT SUPPORTED / EXPLICITLY BLOCKED
+================================================================================
+- No internet-wide or arbitrary public website scanning.
+- No active exploitation, DoS/DDoS, brute-force attacks, or destructive payloads.
+- No scanning of loopback, private, link-local, or cloud metadata IPs
+  (169.254.169.254) in Authorized Mode.
+- No autonomous disclosure emails or autonomous production code changes.
+- Nuclei is planned only as a later, tightly scoped safe-template addition.
+- User authentication / multi-tenant RBAC (OQ-01) is a post-MVP enhancement.
+
+================================================================================
+4. CURRENT LIVE TOOL AVAILABILITY NOTE
+================================================================================
+Check live availability at any time via GET /api/v1/scanners or the
+"Scans & Checks" tab in the dashboard. Adapters return an explicit error
+if their underlying binary/image is missing (never fake success).
+================================================================================
