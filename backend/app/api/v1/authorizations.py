@@ -48,6 +48,18 @@ def create_authorization(
         if payload.expires_at.tzinfo is None
         else payload.expires_at.astimezone(UTC)
     )
+    for rule_in in payload.scope_rules:
+        rule_exp = (
+            rule_in.expires_at.replace(tzinfo=UTC)
+            if rule_in.expires_at.tzinfo is None
+            else rule_in.expires_at.astimezone(UTC)
+        )
+        if rule_exp > expires_at:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Scope rule expires_at cannot exceed parent authorization expires_at.",
+            )
+
     auth_status = (
         AuthorizationStatus.ACTIVE if expires_at > now else AuthorizationStatus.EXPIRED
     )
@@ -101,6 +113,21 @@ def create_authorization(
         .where(Authorization.id == authorization.id)
     )
     return db.scalar(stmt)  # type: ignore[return-value]
+
+
+@router.get("/authorizations", response_model=list[AuthorizationRead])
+def list_authorizations(
+    db: Annotated[Session, Depends(get_db)],
+    target_id: str | None = None,
+) -> list[Authorization]:
+    stmt = (
+        select(Authorization)
+        .options(selectinload(Authorization.scope_rules))
+        .order_by(Authorization.created_at.desc())
+    )
+    if target_id:
+        stmt = stmt.where(Authorization.target_id == target_id)
+    return list(db.scalars(stmt).all())
 
 
 @router.get("/authorizations/{authorization_id}", response_model=AuthorizationRead)

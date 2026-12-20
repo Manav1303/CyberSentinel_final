@@ -31,6 +31,26 @@ services:
       timeout: 5s
       retries: 10
 
+  # Optional isolated Lab Mode target (start only via: docker compose --profile lab up -d)
+  juice-shop:
+    image: bkimminich/juice-shop:latest
+    container_name: cybersentinel-juice-shop
+    profiles: ["lab"]
+    restart: "no"
+    networks:
+      - cybersentinel_lab_net
+    ports:
+      - "127.0.0.1:3000:3000"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+networks:
+  cybersentinel_lab_net:
+    name: cybersentinel_lab_net
+    driver: bridge
+
 volumes:
   postgres_data:
   redis_data:

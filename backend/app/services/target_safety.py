@@ -25,7 +25,7 @@ PROHIBITED_NETWORKS = (
 )
 
 
-class TargetSafetyError(ValueError):
+class TargetSafetyError(Exception):
     """Raised when a target URL or resolved destination violates safety rules."""
 
 
@@ -145,3 +145,34 @@ def validate_destination_safety(
                 )
 
     return target
+
+
+def validate_redirect_destination(
+    redirect_url: str,
+    mode: OperatingMode,
+    allowed_hosts: list[str],
+    *,
+    resolve_dns: bool = True,
+) -> CanonicalTarget:
+    """Validate an HTTP redirect target against SSRF/DNS rules and allowed host scope."""
+    canonical = validate_destination_safety(redirect_url, mode, resolve_dns=resolve_dns)
+    normalized = canonical.hostname.lower().rstrip(".")
+    in_scope = False
+    for pattern in allowed_hosts:
+        p = pattern.lower().strip().rstrip(".")
+        if not p:
+            continue
+        if p.startswith("*."):
+            suffix = p[2:]
+            if normalized == suffix or normalized.endswith(f".{suffix}"):
+                in_scope = True
+                break
+        elif normalized == p:
+            in_scope = True
+            break
+
+    if not in_scope:
+        raise TargetSafetyError(
+            f"Redirect host '{canonical.hostname}' is outside the authorized host scope."
+        )
+    return canonical

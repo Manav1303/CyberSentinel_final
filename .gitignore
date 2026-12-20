@@ -31,3 +31,6 @@ Thumbs.db
 
 # Local planning archive
 CyberSentinel_Antigravity_Complete_Plan_Phases_0-8.zip
+
+# Protected raw scanner evidence (never commit)
+backend/.evidence/

@@ -269,3 +269,83 @@ def test_expired_and_revoked_authorizations_denied_and_audited(client: TestClien
     assert "authorization.create" in actions
     assert "authorization.revoke" in actions
     assert "authorization.check" in actions
+
+
+def test_target_update_delete_and_scope_expiry_validation(client: TestClient) -> None:
+    target = _create_authorized_target(client)
+
+    # Cannot bypass authorization gateway via PATCH status=authorized
+    bypass = client.patch(
+        f"/api/v1/targets/{target['id']}",
+        json={"status": "authorized"},
+    )
+    assert bypass.status_code == 400
+
+    # Allowed metadata update
+    updated = client.patch(
+        f"/api/v1/targets/{target['id']}",
+        json={"owner_name": "Bob", "status": "authorization_pending"},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["owner_name"] == "Bob"
+    assert updated.json()["status"] == "authorization_pending"
+
+    # Scope rule cannot outlive parent authorization
+    now = datetime.now(UTC)
+    bad_scope = client.post(
+        "/api/v1/authorizations",
+        json={
+            "target_id": target["id"],
+            "evidence_reference": "s3://evidence/roe.pdf",
+            "verified_by": "sec-lead@cybersentinel.local",
+            "valid_from": now.isoformat(),
+            "expires_at": (now + timedelta(days=1)).isoformat(),
+            "scope_rules": [
+                {
+                    "allowed_hosts": ["app.example.com"],
+                    "allowed_paths": ["/"],
+                    "excluded_paths": [],
+                    "allowed_test_types": ["zap_baseline"],
+                    "expires_at": (now + timedelta(days=5)).isoformat(),
+                }
+            ],
+        },
+    )
+    assert bad_scope.status_code == 400
+
+    # List authorizations works
+    auth_list = client.get(f"/api/v1/authorizations?target_id={target['id']}")
+    assert auth_list.status_code == 200
+    assert auth_list.json() == []
+
+    # Audited delete works
+    deleted = client.delete(f"/api/v1/targets/{target['id']}")
+    assert deleted.status_code == 204
+    assert client.get(f"/api/v1/targets/{target['id']}").status_code == 404
+
+
+def test_redirect_destination_validation(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.models.entities import OperatingMode
+
+    monkeypatch.setattr(target_safety, "resolve_hostname_ips", lambda _: ["93.184.216.34"])
+
+    ok = target_safety.validate_redirect_destination(
+        "https://app.example.com/callback",
+        OperatingMode.AUTHORIZED,
+        ["app.example.com"],
+    )
+    assert ok.hostname == "app.example.com"
+
+    with pytest.raises(target_safety.TargetSafetyError):
+        target_safety.validate_redirect_destination(
+            "https://evil.example.com/steal",
+            OperatingMode.AUTHORIZED,
+            ["app.example.com"],
+        )
+
+    with pytest.raises(target_safety.TargetSafetyError):
+        target_safety.validate_redirect_destination(
+            "http://169.254.169.254/latest/meta-data",
+            OperatingMode.AUTHORIZED,
+            ["169.254.169.254"],
+        )

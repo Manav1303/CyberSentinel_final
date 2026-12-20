@@ -34,6 +34,30 @@ class AuditDecision(str, enum.Enum):
     INFO = "info"
 
 
+class ScanJobStatus(str, enum.Enum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+    BLOCKED = "blocked"
+
+
+class FindingSeverity(str, enum.Enum):
+    CRITICAL = "critical"
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+    INFO = "info"
+
+
+class FindingStatus(str, enum.Enum):
+    OPEN = "open"
+    IN_PROGRESS = "in_progress"
+    RESOLVED = "resolved"
+    FALSE_POSITIVE = "false_positive"
+
+
 def utcnow() -> datetime:
     return datetime.now(UTC)
 
@@ -149,3 +173,108 @@ class AuditLog(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow
     )
+
+
+class ScanJob(Base):
+    __tablename__ = "scan_jobs"
+
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid.uuid4())
+    )
+    target_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("targets.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    authorization_id: Mapped[str | None] = mapped_column(
+        String(36),
+        ForeignKey("authorizations.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    scanner_name: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    scanner_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    test_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    profile: Mapped[str] = mapped_column(String(64), nullable=False, default="baseline")
+    requested_url: Mapped[str] = mapped_column(String(2048), nullable=False)
+    status: Mapped[ScanJobStatus] = mapped_column(
+        Enum(ScanJobStatus, native_enum=False, length=32),
+        nullable=False,
+        default=ScanJobStatus.QUEUED,
+    )
+    timeout_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=300)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+    findings: Mapped[list["Finding"]] = relationship(
+        back_populates="scan_job", cascade="all, delete-orphan"
+    )
+    evidence_items: Mapped[list["Evidence"]] = relationship(
+        back_populates="scan_job", cascade="all, delete-orphan"
+    )
+
+
+class Evidence(Base):
+    __tablename__ = "evidence"
+
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid.uuid4())
+    )
+    scan_job_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("scan_jobs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    storage_reference: Mapped[str] = mapped_column(String(1024), nullable=False)
+    sha256_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    content_type: Mapped[str] = mapped_column(
+        String(128), nullable=False, default="application/json"
+    )
+    byte_size: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    captured_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+    scan_job: Mapped[ScanJob] = relationship(back_populates="evidence_items")
+
+
+class Finding(Base):
+    __tablename__ = "findings"
+
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid.uuid4())
+    )
+    scan_job_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("scan_jobs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    target_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("targets.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    evidence_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("evidence.id", ondelete="SET NULL"), nullable=True
+    )
+    scanner_name: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    rule_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    title: Mapped[str] = mapped_column(String(512), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    severity: Mapped[FindingSeverity] = mapped_column(
+        Enum(FindingSeverity, native_enum=False, length=16),
+        nullable=False,
+        default=FindingSeverity.INFO,
+        index=True,
+    )
+    confidence: Mapped[str] = mapped_column(String(32), nullable=False, default="medium")
+    cwe_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    cve_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    location: Mapped[str] = mapped_column(String(1024), nullable=False)
+    remediation_hint: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[FindingStatus] = mapped_column(
+        Enum(FindingStatus, native_enum=False, length=32),
+        nullable=False,
+        default=FindingStatus.OPEN,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+    scan_job: Mapped[ScanJob] = relationship(back_populates="findings")

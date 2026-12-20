@@ -13,6 +13,13 @@ class TargetCreate(BaseModel):
     mode: OperatingMode = OperatingMode.AUTHORIZED
 
 
+class TargetUpdate(BaseModel):
+    owner_name: str | None = Field(default=None, min_length=1, max_length=255)
+    organization_name: str | None = Field(default=None, min_length=1, max_length=255)
+    contact_email: EmailStr | None = None
+    status: TargetStatus | None = None
+
+
 class TargetRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
