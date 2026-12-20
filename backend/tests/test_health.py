@@ -11,6 +11,8 @@ def test_health_ok(monkeypatch) -> None:
     response = client.get("/api/v1/health")
 
     assert response.status_code == 200
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"
     body = response.json()
     assert body["status"] == "ok"
     assert body["database"] == "connected"

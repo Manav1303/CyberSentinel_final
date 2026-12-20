@@ -304,3 +304,18 @@ def test_scan_cancellation(client: TestClient) -> None:
     cancel_resp = client.post(f"/api/v1/scans/{scan_id}/cancel")
     assert cancel_resp.status_code == 200
     assert cancel_resp.json()["status"] == "cancelled"
+
+
+def test_evidence_store_blocks_path_traversal() -> None:
+    with pytest.raises(scan_service.ScanPolicyError):
+        scan_service._store_raw_evidence("../evil", "{}")
+
+
+def test_minimal_subprocess_env_excludes_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.scanners.base import _minimal_subprocess_env
+
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-secret-do-not-leak")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://secret")
+    env = _minimal_subprocess_env()
+    assert "OPENAI_API_KEY" not in env
+    assert "DATABASE_URL" not in env

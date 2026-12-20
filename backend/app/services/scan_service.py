@@ -27,11 +27,15 @@ class ScanPolicyError(Exception):
 
 def _store_raw_evidence(scan_job_id: str, raw_output: str) -> tuple[str, str, int]:
     """Persist immutable raw scanner output and return (storage_ref, sha256_hex, byte_size)."""
+    if "/" in scan_job_id or "\\" in scan_job_id or ".." in scan_job_id:
+        raise ScanPolicyError("Invalid scan job identifier for evidence storage.")
     EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
     raw_bytes = raw_output.encode("utf-8")
     digest = hashlib.sha256(raw_bytes).hexdigest()
     filename = f"{scan_job_id}_{digest[:12]}.json"
-    file_path = EVIDENCE_DIR / filename
+    file_path = (EVIDENCE_DIR / filename).resolve()
+    if not file_path.is_relative_to(EVIDENCE_DIR.resolve()):
+        raise ScanPolicyError("Evidence path resolved outside protected storage directory.")
     file_path.write_bytes(raw_bytes)
     return f"file://.evidence/{filename}", digest, len(raw_bytes)
 
@@ -105,8 +109,14 @@ def execute_scan_job(
     if job is None:
         raise ScanPolicyError("Scan job not found.")
 
-    if job.status in {ScanJobStatus.CANCELLED, ScanJobStatus.COMPLETED}:
-        raise ScanPolicyError(f"Cannot execute scan job in terminal state '{job.status.value}'.")
+    if job.status in {
+        ScanJobStatus.CANCELLED,
+        ScanJobStatus.COMPLETED,
+        ScanJobStatus.RUNNING,
+    }:
+        raise ScanPolicyError(
+            f"Cannot execute scan job in state '{job.status.value}'."
+        )
 
     adapter = get_scanner_adapter(job.scanner_name)
     if adapter is None:

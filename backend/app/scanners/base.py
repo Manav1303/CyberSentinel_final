@@ -1,10 +1,30 @@
 import json
+import os
 import subprocess
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any
 
 from app.models.entities import FindingSeverity
+
+MAX_RAW_OUTPUT_BYTES = 10 * 1024 * 1024  # 10 MB data-volume cap
+_ALLOWED_SUBPROCESS_ENV_KEYS = (
+    "PATH",
+    "PATHEXT",
+    "SYSTEMROOT",
+    "COMSPEC",
+    "HOME",
+    "USERPROFILE",
+    "TMP",
+    "TEMP",
+    "DOCKER_HOST",
+    "DOCKER_CONTEXT",
+)
+
+
+def _minimal_subprocess_env() -> dict[str, str]:
+    """Return a minimal OS environment without leaking any application secrets."""
+    return {k: os.environ[k] for k in _ALLOWED_SUBPROCESS_ENV_KEYS if k in os.environ}
 
 
 @dataclass(frozen=True)
@@ -91,7 +111,7 @@ class ScannerAdapter(ABC):
                 text=True,
                 timeout=timeout_seconds,
                 check=False,
-                env={},  # Do not leak application secrets into scanner subprocesses
+                env=_minimal_subprocess_env(),
             )
         except subprocess.TimeoutExpired as exc:
             raise ScannerExecutionError(
@@ -103,6 +123,10 @@ class ScannerAdapter(ABC):
             ) from exc
 
         raw_output = proc.stdout or ""
+        if len(raw_output.encode("utf-8")) > MAX_RAW_OUTPUT_BYTES:
+            raise ScannerExecutionError(
+                f"Scanner '{self.name}' output exceeded {MAX_RAW_OUTPUT_BYTES} byte limit."
+            )
         if proc.returncode not in {0, 1, 2}:  # Many scanners use 1/2 to signal findings found
             stderr = (proc.stderr or "").strip()
             raise ScannerExecutionError(
