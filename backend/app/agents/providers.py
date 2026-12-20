@@ -13,6 +13,23 @@ class LLMProviderError(Exception):
     """Raised when an LLM provider is misconfigured, unreachable, or returns invalid output."""
 
 
+# Approximate per-1k-token USD pricing for budget tracking (local Ollama = $0.00).
+_APPROX_COST_PER_1K: dict[str, tuple[float, float]] = {
+    "gpt-4o-mini": (0.00015, 0.00060),
+    "gpt-4o": (0.00250, 0.01000),
+}
+
+
+def estimate_cost_usd(
+    provider: str, model: str, prompt_tokens: int, completion_tokens: int
+) -> float:
+    """Return estimated USD cost for an LLM run (0.0 for local/unknown models)."""
+    if provider.lower() != "openai":
+        return 0.0
+    in_rate, out_rate = _APPROX_COST_PER_1K.get(model, (0.0, 0.0))
+    return round((prompt_tokens / 1000.0) * in_rate + (completion_tokens / 1000.0) * out_rate, 6)
+
+
 @dataclass(frozen=True)
 class LLMResponse:
     data: dict[str, Any]

@@ -3,7 +3,12 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.agents.providers import LLMProvider, LLMProviderError, get_llm_provider
+from app.agents.providers import (
+    LLMProvider,
+    LLMProviderError,
+    estimate_cost_usd,
+    get_llm_provider,
+)
 from app.agents.workflow import build_investigation_graph
 from app.core.config import get_settings
 from app.models.entities import (
@@ -98,6 +103,20 @@ def investigate_finding(
         db.refresh(run)
         return run
 
+    total_tokens = int(final_state["prompt_tokens"]) + int(final_state["completion_tokens"])
+    if total_tokens > settings.llm_max_total_tokens:
+        run.status = AgentRunStatus.FAILED
+        run.prompt_tokens = int(final_state["prompt_tokens"])
+        run.completion_tokens = int(final_state["completion_tokens"])
+        run.latency_ms = int(final_state["latency_ms"])
+        run.error_message = (
+            f"Token budget exceeded ({total_tokens} > {settings.llm_max_total_tokens})."
+        )
+        run.completed_at = datetime.now(UTC)
+        db.commit()
+        db.refresh(run)
+        return run
+
     run.analysis_output = final_state["report_section"]
     run.prompt_tokens = int(final_state["prompt_tokens"])
     run.completion_tokens = int(final_state["completion_tokens"])
@@ -105,6 +124,9 @@ def investigate_finding(
     run.status = AgentRunStatus.COMPLETED
     run.completed_at = datetime.now(UTC)
 
+    estimated_cost = estimate_cost_usd(
+        run.provider, run.model, run.prompt_tokens, run.completion_tokens
+    )
     record_audit_log(
         db,
         actor=actor,
@@ -119,6 +141,7 @@ def investigate_finding(
             "model": run.model,
             "prompt_tokens": run.prompt_tokens,
             "completion_tokens": run.completion_tokens,
+            "estimated_cost_usd": estimated_cost,
         },
     )
     db.commit()

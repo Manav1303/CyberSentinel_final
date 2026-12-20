@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     llm_timeout_seconds: int = 30
     llm_max_retries: int = 2
     llm_max_output_tokens: int = 1024
+    llm_max_total_tokens: int = 16000
 
     model_config = SettingsConfigDict(
         env_file=str(ROOT_ENV_FILE),

@@ -192,3 +192,59 @@ def test_openai_provider_requires_api_key() -> None:
     )
     with pytest.raises(LLMProviderError, match="OPENAI_API_KEY"):
         provider.generate_json("sys", "user")
+
+
+def test_false_positive_fixture_and_token_budget_guard(
+    client: TestClient, db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.agents.providers import estimate_cost_usd
+    from app.core.config import get_settings
+
+    assert estimate_cost_usd("ollama", "llama3.1:8b", 1000, 500) == 0.0
+    assert estimate_cost_usd("openai", "gpt-4o-mini", 1000, 1000) > 0.0
+
+    class FalsePositiveEvalProvider(LLMProvider):
+        provider_name = "deterministic_test"
+        model_name = "fp-eval-v1"
+
+        def generate_json(
+            self,
+            system_prompt: str,
+            user_prompt: str,
+            *,
+            timeout_seconds: int = 30,
+            max_tokens: int = 1024,
+            max_retries: int = 2,
+        ) -> LLMResponse:
+            return LLMResponse(
+                data={
+                    "is_evidence_sufficient": False,
+                    "confidence": "low",
+                    "false_positive_notes": "Banner match only; no exploitable proof observed.",
+                },
+                prompt_tokens=100,
+                completion_tokens=50,
+                latency_ms=5,
+            )
+
+    finding = _seed_finding(
+        db_session,
+        description="Server header leaked generic version string on static asset.",
+    )
+    monkeypatch.setattr(agent_service, "get_llm_provider", lambda: FalsePositiveEvalProvider())
+
+    resp = client.post(f"/api/v1/agents/investigate/{finding.id}")
+    assert resp.status_code == 200
+    run = resp.json()
+    assert run["status"] == "completed"
+    validation = run["analysis_output"]["ai_inference"]["validation"]
+    assert validation["is_evidence_sufficient"] is False
+    assert validation["confidence"] == "low"
+
+    # Enforce token budget guard
+    settings = get_settings()
+    monkeypatch.setattr(settings, "llm_max_total_tokens", 100)
+    budget_resp = client.post(f"/api/v1/agents/investigate/{finding.id}")
+    assert budget_resp.status_code == 200
+    assert budget_resp.json()["status"] == "failed"
+    assert "budget" in (budget_resp.json()["error_message"] or "").lower()

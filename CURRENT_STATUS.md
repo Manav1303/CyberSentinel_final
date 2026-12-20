@@ -2,8 +2,8 @@
 
 **Project:** CyberSentinel  
 **Working sequence:** Phases 0–8  
-**Current phase:** Phase 4 — Agentic AI Architecture (Completed)  
-**Implementation status:** Phase 4 bounded LangGraph investigation workflow, hybrid OpenAI/Ollama provider abstraction, Alembic migration (`0004_phase4_agent_runs`), prompt-injection defenses, evidence-vs-inference separation, API routes, and tests are implemented and verified.  
+**Current phase:** Phase 5 — RAG, Correlation & Remediation Intelligence (Completed)  
+**Implementation status:** Phase 4 token/cost budget + false-positive eval completed; Phase 5 RAG knowledge store, Alembic migration (`0005_phase5_rag_correlation`), explainable correlation engine, contextual risk scoring, framework-aware remediation proposals, vector store evaluation doc, and tests are implemented and verified.  
 **Last updated:** 2026-12-20
 
 ## Confirmed decisions
@@ -14,22 +14,22 @@
 - REST API versioning convention: `/api/v1/...`.
 - Discovery is strictly independent from authorization and active scanning.
 
-## Completed (Phases 0–4)
+## Completed (Phases 0–5)
 - [x] Phase 0: Monorepo docs, `docs/THREAT_MODEL.md`, `docs/PHASE_1_BACKLOG.md`, `OPEN_QUESTIONS.md`, Git repo initialized.
 - [x] Phase 1: Docker Compose (PostgreSQL 16 + Redis 7), FastAPI backend (`/api/v1/health`), Alembic baseline, React + TypeScript + Vite frontend.
 - [x] Phase 2: Targets full CRUD, authorizations + scope rules, redirect/SSRF/DNS validation, deny-by-default authorization gateway, and audit logs.
 - [x] Phase 3: `scan_jobs`, `evidence`, `findings` models + migration `0003_phase3_scans_findings`, ZAP/Semgrep/Trivy/Gitleaks adapters, double authorization gate, SHA-256 raw evidence storage, optional `juice-shop` lab Compose profile.
-- [x] Phase 4: `agent_runs` model + migration `0004_phase4_agent_runs`.
-- [x] Phase 4: `OpenAIProvider` and `OllamaProvider` abstraction with timeout, retries, token/latency tracking, and explicit failure handling (`backend/app/agents/providers.py`).
-- [x] Phase 4: Bounded 5-node LangGraph DAG (`analyze_finding` → `validate_evidence` → `assess_risk` → `propose_remediation` → `prepare_report`) with `<untrusted_scanner_evidence>` prompt-injection delimiters and zero write/auth/scan tools.
-- [x] Phase 4: `/api/v1/agents/investigate/{finding_id}`, `/api/v1/agents/runs`, `/api/v1/agents/runs/{run_id}`.
-- [x] Verification: `alembic upgrade head`, `ruff check .` (0 errors), `pytest -v` (22 passed).
+- [x] Phase 4 (complete): `pip check` verified (no broken deps), `agent_runs` + migration `0004_phase4_agent_runs`, OpenAI/Ollama providers, cost estimation + `llm_max_total_tokens` budget guard, bounded 5-node LangGraph DAG, prompt-injection delimiters, and false-positive evaluation test.
+- [x] Phase 5: `knowledge_documents`, `knowledge_chunks`, `vulnerability_relations`, `remediations` models + migration `0005_phase5_rag_correlation`.
+- [x] Phase 5: `docs/VECTOR_STORE_EVALUATION.md` (`OQ-02`), provenance-preserving ingestion & ranked retrieval, explainable duplicate/shared-root-cause correlation, contextual risk scoring, and framework-aware remediation proposals requiring human review.
+- [x] Verification: `pip check` (clean), `alembic upgrade head`, `ruff check .` (0 errors), `pytest -v` (25 passed).
 
-## Pending (Next: Phase 5)
-- [ ] Security knowledge ingestion with source provenance (RAG).
-- [ ] Evaluate Qdrant vs pgvector (`OQ-02`).
-- [ ] Vulnerability correlation engine & explainable risk scoring.
-- [ ] Framework-aware grounded remediation recommendations and evaluation dataset.
+## Pending (Next: Phase 6)
+- [ ] Passive discovery & observation tracking (`registered_at`, `first_seen_at`, `launch_estimate` separated).
+- [ ] Scheduled assessments revalidating authorization at execution time (Celery/Redis).
+- [ ] PDF report generation with evidence and limitations.
+- [ ] Draft-only responsible disclosure workflow requiring explicit human approval.
+- [ ] Remediation tracking and authorized retest/closure workflow.
 
 ## Next task
-Start **Phase 5 — RAG, Correlation & Remediation Intelligence** upon user approval.
+Start **Phase 6 — Website Intelligence & Automation** upon user approval.

@@ -1,23 +1,30 @@
 # Handover Notes
 
 **Last updated:** 2026-12-20  
-**Completed phase:** Phase 4 — Agentic AI Architecture  
-**Next phase:** Phase 5 — RAG, Correlation & Remediation Intelligence
+**Completed phase:** Phase 4 (left-out items closed) & Phase 5 — RAG, Correlation & Remediation Intelligence  
+**Next phase:** Phase 6 — Website Intelligence & Automation
 
-## What was done in Phase 4
-- Added `langgraph==0.2.69` to `backend/requirements.txt` and installed in `backend/.venv`.
-- Added LLM provider settings to `backend/app/core/config.py` and `.env.example` (`LLM_PROVIDER`, `OPENAI_*`, `OLLAMA_*`, timeout, retry, max output tokens).
-- Added `AgentRun` model in `backend/app/models/entities.py` and applied Alembic migration `0004_phase4_agent_runs`.
-- Implemented `OpenAIProvider` and `OllamaProvider` in `backend/app/agents/providers.py` (never logging secrets; explicit `LLMProviderError` when misconfigured or unreachable).
-- Implemented bounded 5-node LangGraph workflow in `backend/app/agents/workflow.py` (`analyze_finding` → `validate_evidence` → `assess_risk` → `propose_remediation` → `prepare_report`) with `<untrusted_scanner_evidence>` wrapping and strict `observed_evidence` vs `ai_inference` separation.
-- Implemented `backend/app/services/agent_service.py` and `backend/app/api/v1/agents.py` (`/api/v1/agents/investigate/{finding_id}`, `/api/v1/agents/runs`, `/api/v1/agents/runs/{run_id}`).
-- Added `backend/tests/test_agents.py` covering end-to-end LangGraph execution, prompt-injection resistance, failure traceability, and missing OpenAI key rejection.
+## What was completed
+### Phase 4 audit & left-out tasks
+- Verified `pip check`: no broken dependencies in `backend/.venv`.
+- Added `llm_max_total_tokens` budget guard in `backend/app/core/config.py` and `backend/app/services/agent_service.py`.
+- Added `estimate_cost_usd()` helper in `backend/app/agents/providers.py` logged in `audit_logs` metadata.
+- Added false-positive fixture evaluation and token budget guard tests in `backend/tests/test_agents.py`.
+
+### Phase 5 implementation
+- Added `KnowledgeDocument`, `KnowledgeChunk`, `VulnerabilityRelation`, and `Remediation` models in `backend/app/models/entities.py` and applied Alembic migration `0005_phase5_rag_correlation`.
+- Documented Qdrant vs pgvector evaluation in `docs/VECTOR_STORE_EVALUATION.md` (updated `OQ-02`).
+- Built `backend/app/services/knowledge_service.py` (provenance-preserving ingestion, chunking, CWE/keyword extraction, ranked retrieval).
+- Built `backend/app/services/correlation_service.py` (explainable duplicate/shared-root-cause correlation, contextual risk scoring with visible factors, explicit `"unknown"` CWE/CVE mappings, and framework-aware remediation proposals defaulting to `review_state="proposed"`).
+- Added API routes in `backend/app/api/v1/intelligence.py` (`/api/v1/knowledge/*`, `/api/v1/findings/correlate`, `/api/v1/findings/{id}/relations`, `/api/v1/findings/{id}/remediation`, `/api/v1/remediations*`).
+- Added `backend/tests/test_intelligence.py` covering retrieval hit@1 evaluation dataset, correlation explainability, risk factors, unknown mappings, and developer review workflow.
 
 ## Verification results
-- `alembic upgrade head`: applied `0004_phase4_agent_runs`.
+- `pip check`: No broken requirements found.
+- `alembic upgrade head`: applied `0005_phase5_rag_correlation`.
 - `ruff check .`: passed (0 errors).
-- `pytest -v`: **22 passed** (3 new Phase 4 tests + 19 Phase 1–3 tests).
+- `pytest -v`: **25 passed** (22 Phase 1–4 tests + 1 new Phase 4 FP/budget test + 2 Phase 5 intelligence/eval tests).
 
-## Next steps (Phase 5)
-1. Resolve `OQ-02` (Qdrant vs pgvector; or implement lightweight relational/vector-ready abstraction).
-2. Add knowledge base ingestion with provenance, retrieval integration, explainable vulnerability correlations, and framework-aware remediation guidance.
+## Next steps (Phase 6)
+1. Implement passive discovery models & connectors (strictly separate from authorization/scanning).
+2. Implement PDF report generation, draft-only responsible disclosure workflow, and authorized retest/closure tracking.
