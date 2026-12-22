@@ -7,7 +7,6 @@ import {
   AuthorizationCheckResult,
   AuthorizationItem,
   DisclosureItem,
-  DomainObservationItem,
   FindingItem,
   HealthResponse,
   PermissionRequestDraft,
@@ -22,7 +21,6 @@ type TabId =
   | "dashboard"
   | "targets"
   | "findings"
-  | "discovery"
   | "scans"
   | "catalog"
   | "reports"
@@ -195,7 +193,6 @@ export default function App() {
   const [scanners, setScanners] = useState<ScannerInfo[]>([]);
   const [scans, setScans] = useState<ScanJobItem[]>([]);
   const [findings, setFindings] = useState<FindingItem[]>([]);
-  const [observations, setObservations] = useState<DomainObservationItem[]>([]);
   const [reports, setReports] = useState<ReportItem[]>([]);
   const [disclosures, setDisclosures] = useState<DisclosureItem[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
@@ -226,21 +223,16 @@ export default function App() {
   // Path B: Written Permission Draft state
   const [permissionDraft, setPermissionDraft] = useState<PermissionRequestDraft | null>(null);
 
-  // Discovery form state
-  const [obsDomain, setObsDomain] = useState("");
-  const [obsSource, setObsSource] = useState("manual-passive");
-
   const loadAll = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [h, t, sc, sj, f, obs, rep, disc, logs, runs, auths, cat] = await Promise.all([
+      const [h, t, sc, sj, f, rep, disc, logs, runs, auths, cat] = await Promise.all([
         apiRequest<HealthResponse>("/api/v1/health"),
         apiRequest<TargetItem[]>("/api/v1/targets"),
         apiRequest<ScannerInfo[]>("/api/v1/scanners"),
         apiRequest<ScanJobItem[]>("/api/v1/scans"),
         apiRequest<FindingItem[]>("/api/v1/findings"),
-        apiRequest<DomainObservationItem[]>("/api/v1/discovery/observations"),
         apiRequest<ReportItem[]>("/api/v1/reports"),
         apiRequest<DisclosureItem[]>("/api/v1/disclosures"),
         apiRequest<AuditLogItem[]>("/api/v1/audit-logs"),
@@ -253,7 +245,6 @@ export default function App() {
       setScanners(sc);
       setScans(sj);
       setFindings(f);
-      setObservations(obs);
       setReports(rep);
       setDisclosures(disc);
       setAuditLogs(logs);
@@ -332,27 +323,6 @@ export default function App() {
       await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create target.");
-    }
-  };
-
-  const handleCreateObservation = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!obsDomain.trim()) return;
-    setError(null);
-    setNotice(null);
-    try {
-      await apiRequest<DomainObservationItem>("/api/v1/discovery/observations", {
-        method: "POST",
-        body: JSON.stringify({
-          domain: obsDomain.trim(),
-          source_name: obsSource.trim() || "manual-passive",
-        }),
-      });
-      setObsDomain("");
-      setNotice("Passive observation recorded (no scan triggered).");
-      await loadAll();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not record observation.");
     }
   };
 
@@ -499,7 +469,6 @@ export default function App() {
     { id: "dashboard", label: "Dashboard" },
     { id: "findings", label: "Risks & Findings", count: findings.length },
     { id: "targets", label: "Targets & Auth", count: targets.length },
-    { id: "discovery", label: "Discovery Intel", count: observations.length },
     { id: "scans", label: "Scans & Checks", count: scans.length },
     { id: "catalog", label: "Attack Catalog", count: catalog.length },
     { id: "reports", label: "Reports", count: reports.length },
@@ -629,11 +598,7 @@ export default function App() {
                 {/* 4 KPI Cards */}
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   <KpiCard label="Targets" value={targets.length} sub="Registered assets" />
-                  <KpiCard
-                    label="Observations"
-                    value={observations.length}
-                    sub="Passive discovery"
-                  />
+                  <KpiCard label="Findings" value={findings.length} sub="Detected issues" />
                   <KpiCard label="Scan Jobs" value={scans.length} sub="Authorized runs" />
                   <KpiCard
                     label="Software / Tools"
@@ -1160,57 +1125,6 @@ export default function App() {
                 </tr>
               ))}
             </DataTable>
-          )}
-
-          {tab === "discovery" && (
-            <div className="space-y-4">
-              <form
-                onSubmit={(e) => void handleCreateObservation(e)}
-                className="flex flex-wrap gap-3 rounded-xl border border-[#2a2c32] bg-[#1c1d22] p-5"
-              >
-                <input
-                  value={obsDomain}
-                  onChange={(e) => setObsDomain(e.target.value)}
-                  placeholder="example.com (passive only — never scans)"
-                  className="flex-1 rounded-lg border border-[#32353d] bg-[#121316] px-3 py-2 text-sm text-zinc-100"
-                  required
-                />
-                <input
-                  value={obsSource}
-                  onChange={(e) => setObsSource(e.target.value)}
-                  placeholder="Source (ct-logs, rdap)"
-                  className="rounded-lg border border-[#32353d] bg-[#121316] px-3 py-2 text-sm text-zinc-100"
-                />
-                <button
-                  type="submit"
-                  className="rounded-lg bg-zinc-700 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-600"
-                >
-                  Add Observation
-                </button>
-              </form>
-
-              <DataTable
-                headers={["Domain", "Source", "Registered", "First Seen", "Launch Estimate"]}
-                empty="No passive observations recorded yet."
-                rowCount={observations.length}
-              >
-                {observations.map((o) => (
-                  <tr key={o.id} className="hover:bg-[#22242a]">
-                    <td className="px-4 py-3 font-mono text-xs text-zinc-200">{o.domain}</td>
-                    <td className="px-4 py-3 text-zinc-300">{o.source_name}</td>
-                    <td className="px-4 py-3 text-xs text-zinc-400">{o.registered_at ?? "unknown"}</td>
-                    <td className="px-4 py-3 text-xs text-zinc-300">
-                      {new Date(o.first_seen_at).toLocaleString()}
-                    </td>
-                    <td className="px-4 py-3 text-xs text-zinc-400">
-                      {o.launch_estimate
-                        ? `${o.launch_estimate} (${o.launch_estimate_confidence ?? "unrated"})`
-                        : "none"}
-                    </td>
-                  </tr>
-                ))}
-              </DataTable>
-            </div>
           )}
 
           {tab === "scans" && (
