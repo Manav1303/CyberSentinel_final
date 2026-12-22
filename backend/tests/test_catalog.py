@@ -40,9 +40,46 @@ def test_catalog_contains_all_automation_tiers(client: TestClient) -> None:
     resp = client.get("/api/v1/catalog/tests")
     assert resp.status_code == 200
     items = resp.json()
-    assert len(items) >= 25
+    assert len(items) == 34
     tiers = {item["tier"] for item in items}
     assert {"A", "B", "C", "D", "E"} <= tiers
+    ids = {item["id"] for item in items}
+    assert {
+        "sql_injection",
+        "xss",
+        "csrf",
+        "ssrf",
+        "xxe",
+        "path_traversal",
+        "lfi",
+        "open_redirect",
+        "idor_bola",
+        "broken_access_control",
+        "auth_session",
+        "jwt_weaknesses",
+        "cors_misconfig",
+        "security_headers",
+        "tls_misconfig",
+        "file_upload",
+        "info_disclosure",
+        "api_security",
+        "rate_limiting",
+        "dependency_vulns",
+        "exposed_secrets",
+        "graphql_security",
+        "websocket_security",
+        "cloud_misconfig",
+        "business_logic",
+        "weak_cryptography",
+        "container_security",
+        "ssti",
+        "nosql_ldap_xpath_injection",
+        "crlf_header_injection",
+        "mass_assignment",
+        "command_injection",
+        "insecure_deserialization",
+        "port_service_inventory",
+    } == ids
 
 
 def test_test_plan_skips_unauthorized_and_human_dependent_checks(client: TestClient) -> None:
