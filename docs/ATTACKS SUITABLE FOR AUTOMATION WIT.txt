@@ -1,0 +1,372 @@
+ATTACKS SUITABLE FOR AUTOMATION WITHOUT PER-TEST HUMAN INTERACTION
+====================================================================
+
+Purpose and important boundary
+------------------------------
+This document organizes the attacks from the conversation by how suitable they are for automated assessment.
+
+"Without human interaction" means the platform can run a test without asking a person to approve each individual test after the user has already:
+1. Authorized the target and the relevant assets.
+2. Selected or accepted a testing profile.
+3. Supplied required test accounts, credentials, configuration, or sandbox access where needed.
+4. Set limits and permissions.
+
+It does NOT mean testing arbitrary targets, bypassing authorization, or performing destructive actions. The platform must enforce scope, rate limits, egress restrictions, and test permissions centrally. If a test is not authorized or cannot be performed safely, skip it and record why.
+
+A. GENERALLY AUTOMATABLE: PASSIVE OR LOW-IMPACT CHECKS
+------------------------------------------------------
+
+These are strong candidates for unattended automation when the target is in scope.
+
+1. Security configuration and information disclosure
+- Missing security headers.
+- Insecure cookie attributes.
+- Weak TLS protocols and cipher configuration.
+- Certificate validity and configuration issues.
+- Insecure HTTP methods and method configuration.
+- Directory listing exposure.
+- Public backup-file exposure checks.
+- Public configuration-file exposure checks.
+- Exposed source maps.
+- Server banners and version disclosure.
+- Verbose error-message disclosure.
+- Public debug endpoint discovery.
+- Public metadata exposure.
+- Publicly exposed API documentation or schemas.
+- Public GraphQL introspection exposure, where policy permits checking.
+- Exposed administrative interfaces (discovery and configuration checks only).
+
+2. Reconnaissance and network inventory
+- DNS configuration checks.
+- Certificate and TLS inventory.
+- Authorized port scanning.
+- Service identification.
+- Public endpoint and asset discovery.
+- Technology and framework identification.
+- Publicly visible subdomain discovery, followed by scope verification before active testing.
+- Exposed service inventory.
+- Basic protocol and configuration checks.
+
+3. Dependency, source-code, and secret checks
+- Known vulnerable dependency identification.
+- Outdated package identification.
+- Vulnerable container image identification.
+- Static source-code analysis for common weaknesses.
+- Hardcoded secret detection in supplied repositories.
+- Exposed credential detection in authorized files and repositories.
+- Insecure cryptographic API usage detection.
+- Insecure configuration detection.
+- Software composition analysis.
+
+4. Cryptography checks
+- Weak TLS configuration.
+- Invalid, expired, or misconfigured certificates.
+- Weak or obsolete cryptographic algorithms identified in supplied configuration or code.
+- Insecure password-hashing algorithm detection in supplied code/configuration.
+- Hardcoded cryptographic key detection.
+- Predictable-randomness patterns identified through static analysis.
+- Insecure key-storage patterns identified through configuration or code review.
+
+5. Static mobile application checks, when an authorized app package is supplied
+- Hardcoded secrets.
+- Insecure local-storage patterns.
+- Insecure application permissions.
+- Insecure WebView configuration.
+- Insecure deep-link configuration.
+- Exposed application configuration.
+- Insecure cryptographic implementation patterns.
+- Sensitive information embedded in application packages.
+
+B. AUTOMATABLE SAFE ACTIVE TESTS
+--------------------------------
+
+These can run without per-test approval only when the testing profile explicitly permits the relevant checks and the gateway enforces safe limits.
+
+1. Injection detection
+- SQL injection indicators.
+- Blind SQL injection indicators using bounded, non-destructive comparisons.
+- Boolean-based SQL injection indicators.
+- Time-based SQL injection indicators using strict timing limits.
+- Error-based SQL injection indicators.
+- NoSQL injection indicators.
+- LDAP injection indicators.
+- XPath injection indicators.
+- SSTI indicators using harmless expressions.
+- HTML injection checks.
+- CRLF and HTTP header injection indicators.
+- HTTP parameter pollution checks.
+- ORM injection indicators, where testable.
+- GraphQL input and query validation checks.
+- OS command injection indicators using non-destructive confirmation only.
+
+2. Browser and client-side checks
+- Reflected XSS detection with harmless test markers.
+- DOM-based XSS analysis.
+- Client-side template injection indicators.
+- CORS misconfiguration checks.
+- Clickjacking protection checks.
+- PostMessage origin-validation analysis.
+- Open redirect checks.
+- Browser security policy checks.
+- Prototype-pollution indicators in controlled test cases.
+- Cache-control and cache-behavior configuration checks.
+- HTML and CSS injection indicators.
+
+3. Server-side checks
+- Path traversal indicators using safe, non-sensitive test cases.
+- LFI indicators without reading sensitive files.
+- XXE detection using controlled, non-sensitive test resources.
+- SSRF detection using an owned callback service and approved destinations only.
+- Blind SSRF detection using controlled callbacks.
+- Safe file-upload validation checks using inert test files.
+- Archive extraction path-handling checks using harmless test archives.
+- Insecure deserialization indicators using non-executable test data.
+- Information disclosure checks.
+- Unsafe redirect handling checks.
+
+4. API checks
+- API authentication configuration checks.
+- Excessive data exposure checks using test identities and permitted objects.
+- GraphQL schema and query-limit checks.
+- REST API authorization checks using test identities.
+- WebSocket authentication and authorization checks using test sessions.
+- gRPC method access checks using test identities.
+- SOAP/XML-RPC input-validation checks.
+- API version and deprecated-endpoint inventory.
+- Webhook signature-validation checks using controlled test events.
+- Webhook replay-protection checks using test events.
+- Rate-limit behavior checks within an approved low-impact request budget.
+- API schema and response validation checks.
+
+5. Authentication and session checks
+- Username/account enumeration indicators using bounded test requests.
+- Password-reset workflow configuration checks using test accounts.
+- Session cookie security checks.
+- Session expiration checks using test sessions.
+- Logout invalidation checks using test sessions.
+- JWT signature-validation checks using test tokens.
+- JWT algorithm and claim-validation checks using test tokens.
+- OAuth and OpenID Connect configuration checks.
+- SAML configuration and validation checks using a test identity provider.
+- Authentication-flow consistency checks.
+- MFA configuration checks using designated test accounts.
+
+C. AUTOMATABLE WHEN TEST ACCOUNTS OR SANDBOXES ARE PROVIDED
+----------------------------------------------------------
+
+These can be unattended after setup, but they require controlled identities, test data, or a non-production environment.
+
+1. Authorization and tenant isolation
+- IDOR checks using objects owned by designated test accounts.
+- BOLA checks using test users and known test objects.
+- BFLA checks using test roles and permitted operations.
+- Horizontal privilege-boundary checks using two or more test accounts.
+- Vertical privilege-boundary checks using accounts with different roles.
+- Tenant-isolation checks using two designated test tenants.
+- Mass-assignment checks against test objects and known protected fields.
+- Forced-browsing checks against known test routes.
+- Missing function-level authorization checks.
+- Role and permission consistency checks.
+
+2. Authentication
+- Authentication bypass checks in a controlled test environment.
+- MFA workflow checks using test accounts.
+- OTP replay-protection checks using test OTPs.
+- Session-fixation resistance checks using test sessions.
+- Session-replay resistance checks using test sessions.
+- Remember-me token security checks.
+- Account-linking security checks using test identities.
+- Password-reset poisoning checks using controlled test accounts and approved test domains.
+
+3. Business logic
+- Price and quantity validation checks using test products.
+- Coupon combination and redemption checks using test coupons.
+- Gift-card balance and redemption checks using test balances.
+- Payment workflow checks using a payment sandbox.
+- Payment replay and idempotency checks using test transactions.
+- Refund workflow checks using sandbox transactions.
+- Duplicate transaction checks using test transactions.
+- Negative quantity validation checks using test data.
+- Workflow and step-skipping checks using test accounts.
+- Referral and loyalty-point checks using test balances.
+- Inventory race-condition checks using test inventory.
+- Reservation workflow checks using test bookings.
+- Free-trial and usage-limit checks using test accounts.
+- Rate-limit and concurrency checks within approved resource limits.
+
+4. Cloud, container, and development environments
+- Public cloud storage exposure checks.
+- Cloud configuration and IAM policy analysis using authorized read-only access.
+- Exposed cloud credential detection in supplied code and configuration.
+- Serverless configuration checks.
+- Container image and registry checks.
+- Kubernetes configuration and permission analysis using authorized read-only access.
+- CI/CD configuration analysis in an authorized test project.
+- Build dependency and artifact integrity checks.
+- Secrets-management configuration checks.
+- Container isolation configuration checks.
+- Software supply-chain dependency checks.
+
+5. File handling
+- Upload extension and MIME validation checks using inert files.
+- File-size and content-validation checks within safe limits.
+- Archive extraction traversal checks using harmless archives.
+- Metadata exposure checks using test files.
+- Temporary-file permission checks in an authorized environment.
+- Document parser security checks using harmless test documents.
+
+D. AUTOMATED DETECTION, BUT RESTRICTED IMPACT VALIDATION
+-------------------------------------------------------
+
+The platform can identify indicators and sometimes perform limited safe validation. It should not automatically pursue maximum impact.
+
+- Remote Code Execution: detect indicators; any execution confirmation must be tightly constrained and explicitly authorized.
+- OS Command Injection: detect indicators; do not run arbitrary commands.
+- Account Takeover: detect account-security weaknesses; do not take over real accounts.
+- Privilege Escalation: identify boundary failures using test roles; do not obtain unauthorized privileges.
+- SSRF: use controlled callback infrastructure; do not access internal systems or metadata unless explicitly authorized.
+- File Upload: validate handling with inert files; do not upload executable payloads to production.
+- Insecure Deserialization: identify unsafe processing; do not execute arbitrary serialized objects.
+- SQL Injection: use bounded, read-only validation; do not modify or delete production data.
+- Database Exposure: verify exposure minimally; do not dump sensitive databases.
+- Race Conditions: test in controlled workflows; do not manipulate live financial or customer transactions.
+- Payment Bypass: use payment sandbox transactions only.
+- DoS/DDoS: assess configuration and resource protections; do not generate disruptive traffic.
+- Credential Attacks: check policy and test-account protections; do not conduct uncontrolled attacks against real accounts.
+- Network MITM: check transport protections; do not intercept real users' communications.
+- Container or VM Escape: analyze configuration and use isolated labs; do not attempt uncontrolled escape against production hosts.
+- Cloud IAM Escalation: analyze permissions and use explicitly authorized test identities; do not obtain unauthorized privileges.
+
+E. HUMAN-DEPENDENT OR NOT SUITABLE FOR UNATTENDED WEBSITE SCANNING
+------------------------------------------------------------------
+
+These usually require human context, physical access, explicit engagement, or specialized controlled environments.
+
+- Business Email Compromise.
+- Spear phishing.
+- Whaling.
+- Vishing.
+- Social engineering involving real people.
+- Tailgating.
+- Shoulder surfing.
+- Dumpster diving.
+- Physical device tampering.
+- Evil maid attacks.
+- Hardware implants.
+- Deepfake-assisted fraud assessment.
+- Hardware fault injection.
+- Physical power or electromagnetic analysis.
+- Cold boot attacks.
+- Complex business-logic abuse requiring business-owner interpretation.
+- Real payment or refund fraud validation.
+- Manual assessment of complex authorization rules where intended permissions are unclear.
+
+F. RECOMMENDED AUTONOMOUS AGENT GROUPS
+--------------------------------------
+
+1. Reconnaissance Agent
+   - Authorized asset discovery, DNS, certificates, endpoints, and service inventory.
+
+2. Technology Detection Agent
+   - Framework, server, CMS, API, database, CDN, and platform identification.
+
+3. Configuration Security Agent
+   - HTTP headers, TLS, cookies, methods, directory listing, and exposed configuration.
+
+4. Injection Testing Agent
+   - Safe SQLi, NoSQL, LDAP, XPath, SSTI, command-injection indicators, and input validation.
+
+5. Authentication Agent
+   - Login, MFA, password recovery, JWT, OAuth/OIDC, SAML, and session checks.
+
+6. Authorization Agent
+   - IDOR, BOLA, BFLA, role boundaries, and tenant isolation using test identities.
+
+7. Client-Side Security Agent
+   - XSS, CSRF, CORS, clickjacking, DOM, and browser security checks.
+
+8. Server-Side Security Agent
+   - SSRF, XXE, path traversal, file upload, deserialization, and information disclosure.
+
+9. API Security Agent
+   - REST, GraphQL, WebSocket, gRPC, SOAP, webhook, and API authorization checks.
+
+10. Cloud Security Agent
+    - Cloud storage, IAM, serverless, container, Kubernetes, and cloud configuration checks.
+
+11. Dependency and Supply-Chain Agent
+    - Vulnerable dependencies, container images, package risks, CI/CD configuration, and secrets.
+
+12. Cryptography Agent
+    - TLS, certificates, weak algorithms, key handling, and cryptographic implementation checks.
+
+13. Business Logic Agent
+    - Controlled workflow, payment sandbox, coupon, inventory, and transaction tests.
+
+14. Validation and False-Positive Agent
+    - Re-check candidate findings with permitted tests, assess evidence, and classify confidence.
+
+G. REQUIRED PLATFORM CONTROLS
+-----------------------------
+
+- Verify ownership or explicit authorization before active testing.
+- Treat asset discovery and permission to test as separate decisions.
+- Store an immutable authorization and scope snapshot for each assessment.
+- Re-check authorization and scope immediately before every test.
+- Enforce scope centrally through a Policy Decision Point and Policy Enforcement Point.
+- Agents must not execute arbitrary shell commands or call unrestricted tools directly.
+- Use a registered security-tool gateway with typed inputs and outputs.
+- Default-deny outbound network access; allow only approved destinations.
+- Block loopback, private, link-local, and cloud metadata destinations unless specifically and legitimately authorized.
+- Revalidate DNS results and redirects to prevent scope bypass.
+- Apply request-rate, concurrency, duration, and resource limits.
+- Use isolated workers and disposable test environments.
+- Use test accounts, synthetic data, and payment sandboxes.
+- Stop tests when evidence is sufficient; avoid unnecessary data collection.
+- Redact credentials, tokens, personal data, and sensitive response content.
+- Keep tamper-evident audit records of policy decisions and tool execution.
+- Provide a global kill switch and reliable cancellation.
+- Do not label a suspected issue as confirmed without sufficient evidence.
+- Skip prohibited or out-of-scope tests and record the reason.
+- Human approval cannot override missing authorization or an explicitly prohibited action.
+
+H. PRACTICAL MVP PRIORITY
+-------------------------
+
+Start with these 25 attack families:
+1. SQL Injection
+2. Cross-Site Scripting (XSS)
+3. Cross-Site Request Forgery (CSRF)
+4. Server-Side Request Forgery (SSRF)
+5. XML External Entity (XXE)
+6. Path Traversal
+7. Local File Inclusion (LFI)
+8. Open Redirect
+9. IDOR/BOLA
+10. Broken Access Control
+11. Authentication and Session Weaknesses
+12. JWT Weaknesses
+13. CORS Misconfiguration
+14. Security Header Misconfiguration
+15. TLS Misconfiguration
+16. File Upload Vulnerabilities
+17. Information Disclosure
+18. API Security Vulnerabilities
+19. Rate Limiting
+20. Dependency Vulnerabilities
+21. Exposed Secrets
+22. GraphQL Security
+23. WebSocket Security
+24. Cloud Misconfiguration
+25. Business Logic Vulnerabilities
+
+Suggested implementation order:
+- First: passive reconnaissance, technology identification, TLS/headers, exposed-file checks, dependency scanning, and secret scanning.
+- Second: safe injection checks, XSS indicators, CORS, redirects, and API discovery.
+- Third: authenticated authorization testing using designated test accounts.
+- Fourth: business-logic validation in sandbox environments.
+- Later: specialized cloud, mobile, network, and AI security assessments.
+
+FINAL NOTE
+----------
+The platform can be autonomous after authorization and test-profile setup. It should not require a human to approve every ordinary, low-impact test. It must nevertheless skip tests that are out of scope, prohibited, unsafe, or missing required test context. "Automated" does not mean "unrestricted" or "guaranteed to find every vulnerability."

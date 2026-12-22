@@ -126,6 +126,26 @@ def execute_scan_job(
         db.refresh(job)
         return job
 
+    # Global emergency kill switch (Section G required control)
+    from app.core.config import get_settings
+
+    if get_settings().kill_switch_active:
+        job.status = ScanJobStatus.BLOCKED
+        job.error_message = "Global kill switch is active; all scan execution halted."
+        job.completed_at = datetime.now(UTC)
+        record_audit_log(
+            db,
+            actor=actor,
+            action="scan.execute",
+            resource_type="scan_job",
+            resource_id=job.id,
+            decision=AuditDecision.DENY,
+            reason=job.error_message,
+        )
+        db.commit()
+        db.refresh(job)
+        return job
+
     # Gate 2: mandatory re-validation immediately before launching any scanner
     decision = evaluate_assessment_authorization(
         db,

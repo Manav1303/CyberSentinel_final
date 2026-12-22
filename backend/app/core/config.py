@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     oidc_client_id: str | None = None
     oidc_audience: str | None = None
 
+    # Global emergency kill switch (blocks all scan execution when True)
+    kill_switch_active: bool = False
+
     model_config = SettingsConfigDict(
         env_file=str(ROOT_ENV_FILE),
         env_file_encoding="utf-8",

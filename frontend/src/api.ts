@@ -156,6 +156,20 @@ export interface PermissionRequestDraft {
   note: string;
 }
 
+export interface AttackFamilyItem {
+  id: string;
+  name: string;
+  tier: string;
+  tier_label: string;
+  cwe_id: string | null;
+  scanner_adapter: string | null;
+  required_test_type: string;
+  auto_eligible: boolean;
+  requires_test_accounts: boolean;
+  requires_sandbox: boolean;
+  description: string;
+}
+
 export async function apiRequest<T>(
   path: string,
   init?: RequestInit,

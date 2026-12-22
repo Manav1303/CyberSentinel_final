@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
   API_BASE_URL,
   AgentRunItem,
+  AttackFamilyItem,
   AuditLogItem,
   AuthorizationCheckResult,
   AuthorizationItem,
@@ -23,6 +24,7 @@ type TabId =
   | "findings"
   | "discovery"
   | "scans"
+  | "catalog"
   | "reports"
   | "disclosures"
   | "audit";
@@ -199,6 +201,7 @@ export default function App() {
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
   const [agentRuns, setAgentRuns] = useState<AgentRunItem[]>([]);
   const [authorizations, setAuthorizations] = useState<AuthorizationItem[]>([]);
+  const [catalog, setCatalog] = useState<AttackFamilyItem[]>([]);
 
   // Target form state
   const [newUrl, setNewUrl] = useState("http://localhost:3000");
@@ -231,7 +234,7 @@ export default function App() {
     setLoading(true);
     setError(null);
     try {
-      const [h, t, sc, sj, f, obs, rep, disc, logs, runs, auths] = await Promise.all([
+      const [h, t, sc, sj, f, obs, rep, disc, logs, runs, auths, cat] = await Promise.all([
         apiRequest<HealthResponse>("/api/v1/health"),
         apiRequest<TargetItem[]>("/api/v1/targets"),
         apiRequest<ScannerInfo[]>("/api/v1/scanners"),
@@ -243,6 +246,7 @@ export default function App() {
         apiRequest<AuditLogItem[]>("/api/v1/audit-logs"),
         apiRequest<AgentRunItem[]>("/api/v1/agents/runs"),
         apiRequest<AuthorizationItem[]>("/api/v1/authorizations"),
+        apiRequest<AttackFamilyItem[]>("/api/v1/catalog/tests"),
       ]);
       setHealth(h);
       setTargets(t);
@@ -255,6 +259,7 @@ export default function App() {
       setAuditLogs(logs);
       setAgentRuns(runs);
       setAuthorizations(auths);
+      setCatalog(cat);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load data from backend.");
     } finally {
@@ -496,6 +501,7 @@ export default function App() {
     { id: "targets", label: "Targets & Auth", count: targets.length },
     { id: "discovery", label: "Discovery Intel", count: observations.length },
     { id: "scans", label: "Scans & Checks", count: scans.length },
+    { id: "catalog", label: "Attack Catalog", count: catalog.length },
     { id: "reports", label: "Reports", count: reports.length },
     { id: "disclosures", label: "Disclosures", count: disclosures.length },
     { id: "audit", label: "Audit & Agents", count: auditLogs.length },
@@ -1243,6 +1249,40 @@ export default function App() {
                 ))}
               </DataTable>
             </div>
+          )}
+
+          {tab === "catalog" && (
+            <DataTable
+              headers={["Tier", "Attack Family", "Adapter", "Test Type", "CWE", "Auto-Eligible"]}
+              empty="No attack catalog entries loaded."
+              rowCount={catalog.length}
+            >
+              {catalog.map((c) => (
+                <tr key={c.id} className="hover:bg-[#22242a]">
+                  <td className="px-4 py-3">
+                    <span className="rounded border border-zinc-600/50 bg-zinc-800 px-2 py-0.5 text-[11px] font-semibold text-zinc-200">
+                      Tier {c.tier}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="font-medium text-zinc-200">{c.name}</div>
+                    <div className="text-[11px] text-zinc-500">{c.description}</div>
+                  </td>
+                  <td className="px-4 py-3 font-mono text-xs uppercase text-zinc-300">
+                    {c.scanner_adapter ?? "manual"}
+                  </td>
+                  <td className="px-4 py-3 font-mono text-xs text-zinc-400">
+                    {c.required_test_type}
+                  </td>
+                  <td className="px-4 py-3 font-mono text-xs text-zinc-300">
+                    {c.cwe_id ?? "—"}
+                  </td>
+                  <td className="px-4 py-3">
+                    <Badge value={c.auto_eligible ? "allow" : "draft"} />
+                  </td>
+                </tr>
+              ))}
+            </DataTable>
           )}
 
           {tab === "reports" && (
