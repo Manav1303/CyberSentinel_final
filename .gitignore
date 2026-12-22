@@ -33,5 +33,7 @@ Thumbs.db
 CyberSentinel_Antigravity_Complete_Plan_Phases_0-8.zip
 
 # Protected raw scanner evidence & generated reports (never commit)
+.evidence/
+.reports/
 backend/.evidence/
 backend/.reports/
