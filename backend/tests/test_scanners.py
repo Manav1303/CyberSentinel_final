@@ -184,7 +184,39 @@ def test_list_scanners_endpoint(client: TestClient) -> None:
     resp = client.get("/api/v1/scanners")
     assert resp.status_code == 200
     names = {s["name"] for s in resp.json()}
-    assert {"zap", "semgrep", "trivy", "gitleaks"} <= names
+    assert {"zap", "nmap", "semgrep", "trivy", "gitleaks"} <= names
+
+
+def test_nmap_parser_and_safety_guards() -> None:
+    from app.scanners.base import ScannerExecutionError
+    from app.scanners.nmap import NmapAdapter
+
+    adapter = NmapAdapter()
+    sample_xml = """<?xml version="1.0"?>
+    <nmaprun>
+      <host>
+        <address addr="127.0.0.1" addrtype="ipv4"/>
+        <ports>
+          <port protocol="tcp" portid="3000">
+            <state state="open"/>
+            <service name="http" product="Node.js" version="18"/>
+          </port>
+          <port protocol="tcp" portid="22">
+            <state state="closed"/>
+          </port>
+        </ports>
+      </host>
+    </nmaprun>"""
+    findings = adapter.parse_output(sample_xml)
+    assert len(findings) == 1
+    assert findings[0].rule_id == "nmap-open-port-3000-tcp"
+    assert findings[0].location == "127.0.0.1:3000/tcp"
+
+    with pytest.raises(ScannerExecutionError, match="DTD/ENTITY"):
+        adapter.parse_output("<!DOCTYPE foo><nmaprun/>")
+
+    with pytest.raises(ScannerExecutionError, match="CIDR"):
+        adapter.build_command("http://192.168.1.0/24", "baseline", max_requests_per_minute=20)
 
 
 def test_scan_blocked_for_passive_only_target(client: TestClient) -> None:

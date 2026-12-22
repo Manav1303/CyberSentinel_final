@@ -202,7 +202,6 @@ export default function App() {
 
   // Target form state
   const [newUrl, setNewUrl] = useState("http://localhost:3000");
-  const [newOwner, setNewOwner] = useState("Lab Owner");
   const [newOrg, setNewOrg] = useState("CyberSentinel Lab");
   const [newMode, setNewMode] = useState<"lab" | "authorized">("lab");
 
@@ -320,7 +319,6 @@ export default function App() {
         method: "POST",
         body: JSON.stringify({
           url: newUrl,
-          owner_name: newOwner,
           organization_name: newOrg,
           mode: newMode,
         }),
@@ -853,9 +851,9 @@ export default function App() {
                   required
                 />
                 <input
-                  value={newOwner}
-                  onChange={(e) => setNewOwner(e.target.value)}
-                  placeholder="Owner"
+                  value={newOrg}
+                  onChange={(e) => setNewOrg(e.target.value)}
+                  placeholder="Organization"
                   className="rounded-lg border border-[#32353d] bg-[#121316] px-3 py-2 text-sm text-zinc-100"
                   required
                 />
@@ -873,26 +871,19 @@ export default function App() {
                 >
                   Register Target
                 </button>
-                <input
-                  value={newOrg}
-                  onChange={(e) => setNewOrg(e.target.value)}
-                  placeholder="Organization"
-                  className="rounded-lg border border-[#32353d] bg-[#121316] px-3 py-2 text-sm text-zinc-100 sm:col-span-2"
-                  required
-                />
               </form>
 
               <DataTable
-                headers={["Canonical URL", "Mode", "Status", "Owner", "Actions"]}
+                headers={["Canonical URL", "Organization", "Mode", "Status", "Actions"]}
                 empty="No targets registered yet."
                 rowCount={targets.length}
               >
                 {targets.map((t) => (
                   <tr key={t.id} className="hover:bg-[#22242a]">
                     <td className="px-4 py-3 font-mono text-xs text-zinc-200">{t.canonical_url}</td>
+                    <td className="px-4 py-3 text-zinc-300">{t.organization_name}</td>
                     <td className="px-4 py-3"><Badge value={t.mode} /></td>
                     <td className="px-4 py-3"><Badge value={t.status} /></td>
-                    <td className="px-4 py-3 text-zinc-300">{t.owner_name}</td>
                     <td className="space-x-2 px-4 py-3">
                       {t.status === "passive_only" && (
                         <button

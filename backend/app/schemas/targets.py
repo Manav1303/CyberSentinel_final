@@ -7,8 +7,8 @@ from app.models.entities import OperatingMode, TargetStatus
 
 class TargetCreate(BaseModel):
     url: str = Field(..., min_length=1, max_length=2048)
-    owner_name: str = Field(..., min_length=1, max_length=255)
-    organization_name: str = Field(..., min_length=1, max_length=255)
+    owner_name: str = Field(default="unassigned", min_length=1, max_length=255)
+    organization_name: str = Field(default="Default Organization", min_length=1, max_length=255)
     contact_email: EmailStr | None = None
     mode: OperatingMode = OperatingMode.AUTHORIZED
 
