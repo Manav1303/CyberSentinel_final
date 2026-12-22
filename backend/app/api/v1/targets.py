@@ -128,3 +128,51 @@ def delete_target(target_id: str, db: Annotated[Session, Depends(get_db)]) -> No
         metadata={"canonical_url": canonical_url},
     )
     db.commit()
+
+
+@router.post("/{target_id}/permission-request-draft")
+def create_permission_request_draft(
+    target_id: str, db: Annotated[Session, Depends(get_db)]
+) -> dict[str, str]:
+    """Generate a draft outreach message asking a target owner for written permission.
+
+    Draft-only: never sends outbound emails and never grants scan authorization.
+    """
+    target = db.get(Target, target_id)
+    if target is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Target not found.")
+
+    recipient = target.contact_email or f"security@{target.hostname}"
+    subject = f"Request for Authorized Security Assessment — {target.hostname}"
+    body = (
+        f"Hello {target.organization_name} Security Team,\n\n"
+        f"We are reaching out to request explicit written permission before conducting "
+        f"any security assessment of {target.canonical_url}.\n\n"
+        "No active testing has been performed. If you would like us to proceed, please "
+        "reply confirming:\n"
+        "1. In-scope domains and paths\n"
+        "2. Excluded domains/paths (e.g. /admin, payments)\n"
+        "3. Permitted test types (e.g. passive web baseline only)\n"
+        "4. Rate limit and valid testing window (start & expiry dates)\n"
+        "5. Preferred contact for reporting findings\n\n"
+        "Thank you,\n"
+        "CyberSentinel Security Team"
+    )
+    record_audit_log(
+        db,
+        actor="api-user",
+        action="target.permission_request_draft",
+        resource_type="target",
+        resource_id=target.id,
+        decision=AuditDecision.INFO,
+        reason="Generated written-permission outreach draft (target remains passive_only).",
+        metadata={"recipient": recipient},
+    )
+    db.commit()
+    return {
+        "target_id": target.id,
+        "recipient": recipient,
+        "subject": subject,
+        "body": body,
+        "note": "Draft only — review and send manually. Target remains passive_only.",
+    }

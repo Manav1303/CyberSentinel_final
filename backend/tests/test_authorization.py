@@ -349,3 +349,15 @@ def test_redirect_destination_validation(monkeypatch: pytest.MonkeyPatch) -> Non
             OperatingMode.AUTHORIZED,
             ["169.254.169.254"],
         )
+
+
+def test_permission_request_draft_keeps_target_passive_only(client: TestClient) -> None:
+    target = _create_authorized_target(client)
+    resp = client.post(f"/api/v1/targets/{target['id']}/permission-request-draft")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["recipient"] == "security@example.com"
+    assert "explicit written permission" in body["body"]
+
+    refreshed = client.get(f"/api/v1/targets/{target['id']}").json()
+    assert refreshed["status"] == "passive_only"

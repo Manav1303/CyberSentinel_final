@@ -3,10 +3,13 @@ import {
   API_BASE_URL,
   AgentRunItem,
   AuditLogItem,
+  AuthorizationCheckResult,
+  AuthorizationItem,
   DisclosureItem,
   DomainObservationItem,
   FindingItem,
   HealthResponse,
+  PermissionRequestDraft,
   ReportItem,
   ScanJobItem,
   ScannerInfo,
@@ -195,12 +198,31 @@ export default function App() {
   const [disclosures, setDisclosures] = useState<DisclosureItem[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
   const [agentRuns, setAgentRuns] = useState<AgentRunItem[]>([]);
+  const [authorizations, setAuthorizations] = useState<AuthorizationItem[]>([]);
 
   // Target form state
   const [newUrl, setNewUrl] = useState("http://localhost:3000");
   const [newOwner, setNewOwner] = useState("Lab Owner");
   const [newOrg, setNewOrg] = useState("CyberSentinel Lab");
   const [newMode, setNewMode] = useState<"lab" | "authorized">("lab");
+
+  // Path A: Authorization / VDP Scope form state
+  const [authTargetId, setAuthTargetId] = useState("");
+  const [authEvidence, setAuthEvidence] = useState("");
+  const [authVerifier, setAuthVerifier] = useState("");
+  const [authHosts, setAuthHosts] = useState("");
+  const [authExcludedPaths, setAuthExcludedPaths] = useState("/admin,/payments");
+  const [authTestTypes, setAuthTestTypes] = useState("zap_baseline,web_passive");
+  const [authRpm, setAuthRpm] = useState(20);
+  const [authDays, setAuthDays] = useState(7);
+
+  // Live Scope Check state
+  const [checkUrl, setCheckUrl] = useState("");
+  const [checkType, setCheckType] = useState("zap_baseline");
+  const [checkResult, setCheckResult] = useState<AuthorizationCheckResult | null>(null);
+
+  // Path B: Written Permission Draft state
+  const [permissionDraft, setPermissionDraft] = useState<PermissionRequestDraft | null>(null);
 
   // Discovery form state
   const [obsDomain, setObsDomain] = useState("");
@@ -210,7 +232,7 @@ export default function App() {
     setLoading(true);
     setError(null);
     try {
-      const [h, t, sc, sj, f, obs, rep, disc, logs, runs] = await Promise.all([
+      const [h, t, sc, sj, f, obs, rep, disc, logs, runs, auths] = await Promise.all([
         apiRequest<HealthResponse>("/api/v1/health"),
         apiRequest<TargetItem[]>("/api/v1/targets"),
         apiRequest<ScannerInfo[]>("/api/v1/scanners"),
@@ -221,6 +243,7 @@ export default function App() {
         apiRequest<DisclosureItem[]>("/api/v1/disclosures"),
         apiRequest<AuditLogItem[]>("/api/v1/audit-logs"),
         apiRequest<AgentRunItem[]>("/api/v1/agents/runs"),
+        apiRequest<AuthorizationItem[]>("/api/v1/authorizations"),
       ]);
       setHealth(h);
       setTargets(t);
@@ -232,6 +255,7 @@ export default function App() {
       setDisclosures(disc);
       setAuditLogs(logs);
       setAgentRuns(runs);
+      setAuthorizations(auths);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load data from backend.");
     } finally {
@@ -341,6 +365,112 @@ export default function App() {
       await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not generate report.");
+    }
+  };
+
+  const handleGrantAuthorization = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!authTargetId) {
+      setError("Select a target first.");
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    const now = new Date();
+    const expires = new Date(now.getTime() + authDays * 24 * 60 * 60 * 1000);
+    const target = targets.find((t) => t.id === authTargetId);
+    const hosts = authHosts
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const allowedHosts = hosts.length > 0 ? hosts : target ? [target.hostname] : [];
+    const excludedPaths = authExcludedPaths
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const allowedTestTypes = authTestTypes
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    try {
+      await apiRequest<AuthorizationItem>("/api/v1/authorizations", {
+        method: "POST",
+        body: JSON.stringify({
+          target_id: authTargetId,
+          evidence_reference: authEvidence.trim(),
+          verified_by: authVerifier.trim(),
+          valid_from: now.toISOString(),
+          expires_at: expires.toISOString(),
+          scope_rules: [
+            {
+              allowed_hosts: allowedHosts,
+              allowed_paths: ["/"],
+              excluded_paths: excludedPaths,
+              allowed_test_types: allowedTestTypes,
+              max_requests_per_minute: Number(authRpm) || 20,
+              max_concurrency: 2,
+              expires_at: expires.toISOString(),
+            },
+          ],
+        }),
+      });
+      setAuthEvidence("");
+      setNotice("Authorization recorded. Target is now authorized within defined scope.");
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not record authorization.");
+    }
+  };
+
+  const handleRevokeAuthorization = async (id: string) => {
+    setError(null);
+    setNotice(null);
+    try {
+      await apiRequest<AuthorizationItem>(`/api/v1/authorizations/${id}/revoke`, {
+        method: "POST",
+      });
+      setNotice("Authorization revoked. Target set to revoked.");
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not revoke authorization.");
+    }
+  };
+
+  const handleCheckScope = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!authTargetId || !checkUrl.trim()) return;
+    setError(null);
+    try {
+      const result = await apiRequest<AuthorizationCheckResult>(
+        "/api/v1/authorizations/check",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            target_id: authTargetId,
+            requested_url: checkUrl.trim(),
+            test_type: checkType.trim(),
+            actor: "dashboard-scope-check",
+          }),
+        },
+      );
+      setCheckResult(result);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Scope check failed.");
+    }
+  };
+
+  const handleDraftPermissionRequest = async (targetId: string) => {
+    setError(null);
+    try {
+      const draft = await apiRequest<PermissionRequestDraft>(
+        `/api/v1/targets/${targetId}/permission-request-draft`,
+        { method: "POST" },
+      );
+      setPermissionDraft(draft);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not generate permission draft.");
     }
   };
 
@@ -763,7 +893,27 @@ export default function App() {
                     <td className="px-4 py-3"><Badge value={t.mode} /></td>
                     <td className="px-4 py-3"><Badge value={t.status} /></td>
                     <td className="px-4 py-3 text-zinc-300">{t.owner_name}</td>
-                    <td className="px-4 py-3">
+                    <td className="space-x-2 px-4 py-3">
+                      {t.status === "passive_only" && (
+                        <button
+                          type="button"
+                          onClick={() => void handleDraftPermissionRequest(t.id)}
+                          className="rounded border border-amber-500/40 px-2.5 py-1 text-xs text-amber-300 hover:bg-amber-500/10"
+                        >
+                          Draft Permission
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAuthTargetId(t.id);
+                          setAuthHosts(t.hostname);
+                          setCheckUrl(t.canonical_url);
+                        }}
+                        className="rounded border border-sky-500/40 px-2.5 py-1 text-xs text-sky-300 hover:bg-sky-500/10"
+                      >
+                        Select for Auth
+                      </button>
                       <button
                         type="button"
                         onClick={() => void handleGenerateReport(t.id)}
@@ -771,6 +921,222 @@ export default function App() {
                       >
                         Generate PDF
                       </button>
+                    </td>
+                  </tr>
+                ))}
+              </DataTable>
+
+              {permissionDraft && (
+                <section className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-5">
+                  <div className="mb-2 flex items-center justify-between">
+                    <h3 className="text-sm font-semibold text-amber-200">
+                      Path B — Written Permission Request Draft
+                    </h3>
+                    <div className="space-x-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard?.writeText(
+                            `To: ${permissionDraft.recipient}\nSubject: ${permissionDraft.subject}\n\n${permissionDraft.body}`,
+                          );
+                          setNotice(`Copied permission request for ${permissionDraft.recipient}.`);
+                        }}
+                        className="rounded border border-amber-500/40 px-2.5 py-1 text-xs text-amber-200 hover:bg-amber-500/20"
+                      >
+                        Copy Draft
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPermissionDraft(null)}
+                        className="rounded border border-zinc-600 px-2.5 py-1 text-xs text-zinc-300 hover:bg-zinc-800"
+                      >
+                        Close
+                      </button>
+                    </div>
+                  </div>
+                  <p className="text-xs text-amber-100/90">
+                    <strong>To:</strong> {permissionDraft.recipient} ·{" "}
+                    <strong>Subject:</strong> {permissionDraft.subject}
+                  </p>
+                  <pre className="mt-2 whitespace-pre-wrap rounded-lg border border-[#32353d] bg-[#121316] p-3 font-sans text-xs text-zinc-200">
+                    {permissionDraft.body}
+                  </pre>
+                  <p className="mt-2 text-[11px] text-amber-300/90">{permissionDraft.note}</p>
+                </section>
+              )}
+
+              <div className="grid gap-4 lg:grid-cols-2">
+                {/* Path A: Grant Authorization / Record VDP Scope */}
+                <form
+                  onSubmit={(e) => void handleGrantAuthorization(e)}
+                  className="space-y-3 rounded-xl border border-[#2a2c32] bg-[#1c1d22] p-5"
+                >
+                  <h3 className="text-sm font-semibold text-white">
+                    Path A / C — Grant Authorization &amp; Scope Rules
+                  </h3>
+                  <select
+                    value={authTargetId}
+                    onChange={(e) => {
+                      setAuthTargetId(e.target.value);
+                      const found = targets.find((x) => x.id === e.target.value);
+                      if (found) {
+                        setAuthHosts(found.hostname);
+                        setCheckUrl(found.canonical_url);
+                      }
+                    }}
+                    className="w-full rounded-lg border border-[#32353d] bg-[#121316] px-3 py-2 text-sm text-zinc-100"
+                    required
+                  >
+                    <option value="">Select target...</option>
+                    {targets.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.canonical_url} ({t.mode} · {t.status})
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    value={authEvidence}
+                    onChange={(e) => setAuthEvidence(e.target.value)}
+                    placeholder="Evidence URL (e.g. VDP / security.txt / signed RoE / lab)"
+                    className="w-full rounded-lg border border-[#32353d] bg-[#121316] px-3 py-2 text-sm text-zinc-100"
+                    required
+                  />
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <input
+                      value={authVerifier}
+                      onChange={(e) => setAuthVerifier(e.target.value)}
+                      placeholder="Verified by (email / name)"
+                      className="rounded-lg border border-[#32353d] bg-[#121316] px-3 py-2 text-sm text-zinc-100"
+                      required
+                    />
+                    <input
+                      value={authHosts}
+                      onChange={(e) => setAuthHosts(e.target.value)}
+                      placeholder="Allowed hosts (comma-sep)"
+                      className="rounded-lg border border-[#32353d] bg-[#121316] px-3 py-2 text-sm text-zinc-100"
+                      required
+                    />
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <input
+                      value={authExcludedPaths}
+                      onChange={(e) => setAuthExcludedPaths(e.target.value)}
+                      placeholder="Excluded paths (/admin,/payments)"
+                      className="rounded-lg border border-[#32353d] bg-[#121316] px-3 py-2 text-sm text-zinc-100"
+                    />
+                    <input
+                      value={authTestTypes}
+                      onChange={(e) => setAuthTestTypes(e.target.value)}
+                      placeholder="Allowed test types"
+                      className="rounded-lg border border-[#32353d] bg-[#121316] px-3 py-2 text-sm text-zinc-100"
+                    />
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <input
+                      type="number"
+                      min={1}
+                      max={600}
+                      value={authRpm}
+                      onChange={(e) => setAuthRpm(Number(e.target.value))}
+                      placeholder="Max req/min"
+                      className="rounded-lg border border-[#32353d] bg-[#121316] px-3 py-2 text-sm text-zinc-100"
+                    />
+                    <input
+                      type="number"
+                      min={1}
+                      max={365}
+                      value={authDays}
+                      onChange={(e) => setAuthDays(Number(e.target.value))}
+                      placeholder="Valid days"
+                      className="rounded-lg border border-[#32353d] bg-[#121316] px-3 py-2 text-sm text-zinc-100"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500"
+                  >
+                    Record Authorization
+                  </button>
+                </form>
+
+                {/* Live Scope Check Tester */}
+                <form
+                  onSubmit={(e) => void handleCheckScope(e)}
+                  className="space-y-3 rounded-xl border border-[#2a2c32] bg-[#1c1d22] p-5"
+                >
+                  <h3 className="text-sm font-semibold text-white">
+                    Live Authorization &amp; Scope Check
+                  </h3>
+                  <p className="text-xs text-zinc-400">
+                    Tests the server-side deny-by-default gateway (and logs the decision in the
+                    Activity Feed).
+                  </p>
+                  <input
+                    value={checkUrl}
+                    onChange={(e) => setCheckUrl(e.target.value)}
+                    placeholder="Requested URL (e.g. http://localhost:3000/login)"
+                    className="w-full rounded-lg border border-[#32353d] bg-[#121316] px-3 py-2 text-sm text-zinc-100"
+                    required
+                  />
+                  <input
+                    value={checkType}
+                    onChange={(e) => setCheckType(e.target.value)}
+                    placeholder="Test type (zap_baseline, web_passive)"
+                    className="w-full rounded-lg border border-[#32353d] bg-[#121316] px-3 py-2 text-sm text-zinc-100"
+                    required
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-500"
+                  >
+                    Check Scope
+                  </button>
+                  {checkResult && (
+                    <div
+                      className={`rounded-lg border px-3 py-2.5 text-xs ${
+                        checkResult.allowed
+                          ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                          : "border-red-500/40 bg-red-500/10 text-red-300"
+                      }`}
+                    >
+                      <strong>{checkResult.allowed ? "ALLOWED" : "DENIED"}:</strong>{" "}
+                      {checkResult.reason}
+                      {checkResult.allowed && checkResult.max_requests_per_minute && (
+                        <div className="mt-1 text-[11px]">
+                          Limit: {checkResult.max_requests_per_minute} req/min · Concurrency:{" "}
+                          {checkResult.max_concurrency}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </form>
+              </div>
+
+              <DataTable
+                headers={["Evidence Ref", "Verified By", "Status", "Expires", "Actions"]}
+                empty="No authorizations recorded yet."
+                rowCount={authorizations.length}
+              >
+                {authorizations.map((a) => (
+                  <tr key={a.id} className="hover:bg-[#22242a]">
+                    <td className="px-4 py-3 font-mono text-xs text-zinc-200">
+                      {a.evidence_reference}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-zinc-300">{a.verified_by}</td>
+                    <td className="px-4 py-3"><Badge value={a.status} /></td>
+                    <td className="px-4 py-3 text-xs text-zinc-400">
+                      {new Date(a.expires_at).toLocaleDateString()}
+                    </td>
+                    <td className="px-4 py-3">
+                      {a.status === "active" && (
+                        <button
+                          type="button"
+                          onClick={() => void handleRevokeAuthorization(a.id)}
+                          className="rounded border border-red-500/40 px-2.5 py-1 text-xs text-red-300 hover:bg-red-500/10"
+                        >
+                          Revoke
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}

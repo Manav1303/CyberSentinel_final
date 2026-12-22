@@ -116,6 +116,46 @@ export interface AgentRunItem {
   created_at: string;
 }
 
+export interface ScopeRuleItem {
+  id: string;
+  allowed_hosts: string[];
+  allowed_paths: string[];
+  excluded_paths: string[];
+  allowed_test_types: string[];
+  max_requests_per_minute: number;
+  max_concurrency: number;
+  expires_at: string;
+}
+
+export interface AuthorizationItem {
+  id: string;
+  target_id: string;
+  evidence_reference: string;
+  authority_notes: string | null;
+  verified_by: string;
+  status: "pending" | "active" | "expired" | "revoked";
+  valid_from: string;
+  expires_at: string;
+  scope_rules: ScopeRuleItem[];
+}
+
+export interface AuthorizationCheckResult {
+  allowed: boolean;
+  reason: string;
+  target_id: string;
+  authorization_id: string | null;
+  max_requests_per_minute: number | null;
+  max_concurrency: number | null;
+}
+
+export interface PermissionRequestDraft {
+  target_id: string;
+  recipient: string;
+  subject: string;
+  body: string;
+  note: string;
+}
+
 export async function apiRequest<T>(
   path: string,
   init?: RequestInit,
