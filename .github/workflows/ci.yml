@@ -46,3 +46,22 @@ jobs:
         run: npm run typecheck
       - name: Build production bundle
         run: npm run build
+      - name: Verify Compose API URL in the frontend image
+        working-directory: .
+        env:
+          VITE_API_BASE_URL: https://api.ci.invalid
+        run: |
+          docker compose build frontend
+          docker compose run --rm --no-deps --entrypoint sh frontend -ec '
+            test "$(id -u)" -ne 0
+            nginx -t
+            grep -Fq "https://api.ci.invalid" /usr/share/nginx/html/assets/*.js
+          '
+          docker compose up -d --no-deps frontend
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:5173/ | grep -F 'id="root"'
+      - name: Test dashboard against local Compose services
+        run: |
+          docker compose up --build --wait postgres redis backend frontend
+          npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test@1.56.1
+          npx playwright install --with-deps chromium
+          npx playwright test e2e/smoke.spec.ts

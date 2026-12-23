@@ -1,4 +1,6 @@
+import json
 from collections.abc import Generator
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -44,6 +46,21 @@ def test_metrics_endpoint_exposes_prometheus_format_without_secrets(
     assert "change-me-local-only" not in resp.text
     assert resp.headers["x-content-type-options"] == "nosniff"
     assert resp.headers["x-frame-options"] == "DENY"
+
+
+def test_grafana_panels_reference_exported_metrics(client: TestClient) -> None:
+    dashboard = Path(__file__).resolve().parents[2] / "monitoring" / "grafana-dashboard.json"
+    panels = json.loads(dashboard.read_text(encoding="utf-8"))["panels"]
+    response = client.get("/metrics")
+    assert response.status_code == 200
+    exported = {
+        line.split()[0] for line in response.text.splitlines() if line.startswith("cybersentinel_")
+    }
+    assert panels
+    for panel in panels:
+        assert panel["targets"]
+        for target in panel["targets"]:
+            assert target["expr"] in exported
 
 
 def test_retest_blocked_for_passive_only_target(client: TestClient) -> None:

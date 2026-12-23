@@ -1,3 +1,4 @@
+import { Evaluation } from "./Evaluation";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
   API_BASE_URL,
@@ -18,6 +19,7 @@ import {
 } from "./api";
 
 type TabId =
+  | "evaluation"
   | "dashboard"
   | "targets"
   | "findings"
@@ -466,6 +468,7 @@ export default function App() {
   };
 
   const navItems: { id: TabId; label: string; count?: number }[] = [
+    { id: "evaluation", label: "Agent Evaluation" },
     { id: "dashboard", label: "Dashboard" },
     { id: "findings", label: "Risks & Findings", count: findings.length },
     { id: "targets", label: "Targets & Auth", count: targets.length },
@@ -591,6 +594,7 @@ export default function App() {
             </div>
           )}
 
+          <div hidden={tab !== "evaluation"}><Evaluation /></div>
           {tab === "dashboard" && (
             <div className="grid gap-4 xl:grid-cols-12">
               {/* Center/Left Main Panels */}

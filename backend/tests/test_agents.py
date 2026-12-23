@@ -260,3 +260,61 @@ def test_false_positive_fixture_and_token_budget_guard(
     assert budget_resp.status_code == 200
     assert budget_resp.json()["status"] == "failed"
     assert "budget" in (budget_resp.json()["error_message"] or "").lower()
+
+
+def test_gemini_graph_transport(monkeypatch):
+    import json
+
+    import httpx
+
+    from app.agents.providers import GeminiProvider
+    from app.agents.workflow import build_investigation_graph
+
+    evidence = {"description": "Synthetic incomplete record."}
+    stages = [
+        ("Finding Analysis", {"summary": "Incomplete record"}),
+        ("Evidence Validation", {"is_evidence_sufficient": False}),
+        ("Risk Assessment", {"priority": "unknown"}),
+        ("Remediation Proposal", {"steps": ["Request review"]}),
+    ]
+    calls = []
+
+    def respond(request):
+        stage, answer = stages[len(calls)]
+        assert request.url.host == "example.invalid"
+        assert request.headers["x-goog-api-key"] == "fixture"
+        payload = json.loads(request.content)
+        assert payload["generationConfig"]["responseMimeType"] == "application/json"
+        prompt = payload["contents"][0]["parts"][0]["text"]
+        assert prompt.startswith(f"Stage: {stage}.")
+        assert evidence["description"] in prompt
+        if calls:
+            assert next(iter(stages[len(calls) - 1][1])) in prompt
+        calls.append(stage)
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [{"content": {"parts": [{"text": json.dumps(answer)}]}}],
+                "usageMetadata": {"promptTokenCount": 7, "candidatesTokenCount": 4},
+            },
+        )
+
+    client = httpx.Client
+    monkeypatch.setattr(
+        httpx, "Client", lambda **kw: client(transport=httpx.MockTransport(respond), **kw)
+    )
+    provider = GeminiProvider(
+        api_key="fixture", model="fixture", base_url="https://example.invalid"
+    )
+    state = build_investigation_graph(provider).invoke(
+        {
+            "observed_evidence": evidence,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "latency_ms": 0,
+        }
+    )
+    assert len(calls) == 4
+    assert (state["prompt_tokens"], state["completion_tokens"]) == (28, 16)
+    assert state["report_section"]["observed_evidence"] == evidence
+    assert state["report_section"]["ai_inference"]["risk_assessment"] == stages[2][1]

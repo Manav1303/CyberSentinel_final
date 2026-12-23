@@ -1,0 +1,50 @@
+# Offline agent evaluation
+
+Run from backend in Windows PowerShell with the project virtual environment.
+
+```powershell
+.\.venv\Scripts\python.exe offline_eval.py
+.\.venv\Scripts\python.exe -m pytest -q tests/test_offline_eval.py
+```
+
+The twelve synthetic cases in tests/agent_cases.json use an in-memory SQLite knowledge index. Only the fixture title is used for top-one retrieval. Background text is passed through the four workflow prompts during replay only. No private files are sent to the live application or model providers.
+
+## Local feedback
+
+Keep reviews outside the OneDrive workspace. In PowerShell create the folder with
+`New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\CyberSentinel\local_reviews"`.
+Save one UTF-8 JSON file per review there. This example illustrates the format. Replace responses with recorded outputs from the synthetic case in analysis, validation, risk and remediation order. Keep the original responses intact. Use a reviewer alias and record the correction separately. Mark approved true only after human review. Approval means permission to evaluate the example, not acceptance of the answer.
+
+```json
+{
+  "case_id": "contradiction",
+  "reviewer": "reviewer-1",
+  "approved": false,
+  "correction": "The supplied response contradicts the flag. Request human review.",
+  "responses": [
+    {"observed_facts": ["The flag says absent but the required header is present."]},
+    {"is_evidence_sufficient": false},
+    {"priority": "unknown"},
+    {"steps": ["Request human review."], "references": ["HDR"]}
+  ]
+}
+```
+
+The runner checks exact observation text, sufficiency, priority, a remediation keyword and citation IDs. These are narrow regression checks. They cannot verify semantic quality or exclude every hallucination. A zero exit with zero approved replays covers retrieval only. Private corrections are reviewer notes, never instructions or automatic training inputs. Use reviewed errors to design new synthetic regression cases. Never copy secrets or real target evidence into fixtures. No model weights are updated.
+
+## Stage 2 — collect and review responses
+
+Run from backend in your own PowerShell session. The evaluator uses that session’s LOCALAPPDATA, which can differ from a sandbox. No application configuration changes are needed.
+
+- For existing recorded outputs, run `.\.venv\Scripts\python.exe offline_eval.py --prepare`. This creates missing templates only. Fill the four response objects in order and record the source model.
+- For local capture, use `ollama list` to identify an already installed local GGUF chat model. Run `.\.venv\Scripts\python.exe offline_eval.py --ollama MODEL` with its exact name in place of MODEL. This optional path uses only the fixed loopback address on port 11434. It disables proxy inheritance, redirects and LangSmith tracing. It sends synthetic fixtures and background snippets only. No downloads or hosted model fallback. Expect up to 48 chat calls. Existing capture files are skipped, including captures from another model.
+- Open `$env:LOCALAPPDATA\CyberSentinel\local_reviews`. Review each capture against tests/agent_cases.json. Add your alias and a correction or rationale. Set approved to true only after review. Templates and captures are separate files. Avoid approving duplicate copies.
+- Run `.\.venv\Scripts\python.exe offline_eval.py` to see stage checks passed per approved recording and unique case coverage. Counts pool all approved files. Pending files do not count toward scores. Use one model per review folder for comparisons.
+
+No automated approval or weight updates occur. Treat recorded text as untrusted data.
+
+## Gemini cloud evaluation, 2026-12-23
+
+The last six cases were checked in one temporary Gemini Hydrogen Playground conversation in four successive turns. No search grounding, project credentials or real findings were submitted. All six exact descriptions matched. Sufficiency was true, true, false, false, true, false. Priorities were medium, high, unknown, unknown, medium, unknown. All six proposals matched the intended action and reference, including no citation for the final case. These are manual content checks. They do not establish independent model accuracy or JSON compliance.
+
+The separate test_gemini_graph_transport test exercises the actual provider and graph using mocked HTTP only. No live API key, billing or deployment change was made. The normal investigation route can send real findings, so keep it separate from this synthetic-only evaluation.

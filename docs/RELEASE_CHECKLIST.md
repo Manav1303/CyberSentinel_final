@@ -14,9 +14,11 @@
 ## Engineering & Operations Verification
 - [x] Alembic migrations `0001` through `0006` apply cleanly to PostgreSQL 16.
 - [x] GitHub Actions CI configured (`.github/workflows/ci.yml`).
-- [x] Hardened non-root `backend/Dockerfile` and `frontend/Dockerfile` added.
+- [ ] Confirm both rebuilt containers run with nonzero UIDs and serve the dashboard and health endpoint.
 - [x] Prometheus `/metrics` endpoint and `monitoring/prometheus.yml` added.
 - [x] Operations runbook (`docs/RUNBOOK_OPERATIONS.md`) documented.
+
+- [ ] Verify the provisioned Grafana dashboard shows all six metrics after starting the monitoring profile.
 
 ## Known MVP Limitations (Explicitly Recorded)
 - **Authentication / RBAC (`OQ-01`):** User login/JWT/multi-tenant RBAC should be added before exposing the dashboard beyond a controlled single-owner/local environment.

@@ -36,3 +36,17 @@ docker exec -i cybersentinel-postgres pg_restore -U cybersentinel -d cybersentin
 - **Suspected unauthorized scan:** Immediately revoke the authorization via `POST /api/v1/authorizations/{id}/revoke` and cancel queued jobs via `POST /api/v1/scans/{id}/cancel`.
 - **Suspected credential exposure:** Rotate compromised keys immediately, update the secret manager, and review `audit_logs` for anomalous access.
 - **Unwanted disclosure draft:** Do not approve/send; audit `disclosures` table (`status` must remain `draft`).
+
+## Phase 8 local deployment verification
+
+Run from the repository root. Rebuild the frontend after any public API URL change. The browser port remains 5173 and Nginx listens on 8080 inside the container.
+
+```powershell
+docker compose up -d --build --wait frontend
+docker compose exec frontend id -u
+docker compose exec backend id -u
+docker compose exec frontend nginx -t
+docker compose --profile monitoring up -d --wait prometheus grafana
+```
+
+Both UIDs should be nonzero. Open http://localhost:5173/ and wait for API & DB Online. Check http://localhost:9090/targets for the cybersentinel-api job. In http://localhost:3001/ open CyberSentinel - Overview & Security Metrics. After two scrape intervals compare the six panels with http://localhost:8000/metrics. The dashboard and data source are provisioned from read-only files under monitoring/.

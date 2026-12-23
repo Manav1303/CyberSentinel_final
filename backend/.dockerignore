@@ -7,3 +7,6 @@ __pycache__
 .reports
 .env
 tests
+
+local_reviews
+offline_eval.py

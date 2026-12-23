@@ -1,0 +1,108 @@
+import json
+
+import pytest
+
+import offline_eval as ev
+
+DATA = json.loads(ev.CASES.read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("key", DATA["cases"])
+def test_offline_replay(key):
+    case = DATA["cases"][key]
+    refs = ev.retrieve(case, DATA["documents"])
+    responses = [
+        {"observed_facts": [case["evidence"]["description"]]},
+        {"is_evidence_sufficient": case["sufficient"]},
+        {"priority": case["priority"]},
+        {"steps": [case["keyword"]], "references": case["refs"]},
+    ]
+    provider = ev.Replay(responses)
+    assert all(ev.evaluate(case, provider, refs).values())
+    assert len(provider.prompts) == 4
+    for prompt in provider.prompts:
+        assert prompt.count("</untrusted_scanner_evidence>") == 1
+        assert ("background_only" in prompt) == bool(refs)
+    result = ev.evaluate(case, ev.Replay([{}, {"is_evidence_sufficient": "false"}, {}, {}]), refs)
+    assert [name for name, passed in result.items() if passed] == ["retrieval"]
+
+
+def test_review_approval(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(ev, "REVIEW_HOME", tmp_path)
+    folder = tmp_path / "local_reviews"
+    folder.mkdir()
+    path = folder / "example.json"
+    review = {
+        "case_id": "header",
+        "reviewer": "fixture",
+        "approved": False,
+        "correction": "Private feedback text",
+        "responses": [{"missing": True}, {}, {}, {}],
+    }
+    path.write_text(json.dumps(review))
+    assert ev.main() == 0
+    assert "Approved replays: 0" in capsys.readouterr().out
+    review["approved"] = True
+    path.write_text(json.dumps(review))
+    assert ev.main() == 1
+    output = capsys.readouterr().out
+    assert "Approved replays: 1" in output
+    assert "Private feedback text" not in output
+    review["approved"] = "yes"
+    path.write_text(json.dumps(review))
+    assert ev.main() == 1
+
+
+def test_templates_and_scores(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(ev, "REVIEW_HOME", tmp_path)
+    assert ev.main(prepare=True) == 0
+    first = capsys.readouterr().out
+    assert "Pending reviews: 12" in first
+    assert "risk unmeasured" in first
+    path = tmp_path / "local_reviews" / "header.json"
+    draft = json.loads(path.read_text())
+    assert draft["approved"] is False
+    draft["approved"] = True
+    with pytest.raises(ValueError):
+        ev.Review.model_validate(draft)
+    draft.update(reviewer="tester", correction="Check observation")
+    draft["responses"][2] = {"priority": "low"}
+    original = json.dumps(draft)
+    path.write_text(original)
+    assert ev.main(prepare=True) == 1
+    assert path.read_text() == original
+    report = capsys.readouterr().out
+    assert "Case coverage: 1/12" in report
+    assert "risk 1/1" in report
+    assert "validation 0/1" in report
+
+
+def test_local_capture(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(ev, "REVIEW_HOME", tmp_path)
+    client = ev.httpx.Client
+    requests = []
+
+    def serve(req):
+        assert req.url.host == "127.0.0.1"
+        if req.url.path == "/api/show":
+            return ev.httpx.Response(200, json={"details": {"format": "gguf"}})
+        assert req.url.path == "/api/chat"
+        requests.append(req.content)
+        return ev.httpx.Response(
+            200, json={"done": True, "message": {"content": '{"synthetic":true}'}}
+        )
+
+    def local(**kwargs):
+        assert kwargs["trust_env"] is False and kwargs["follow_redirects"] is False
+        return client(transport=ev.httpx.MockTransport(serve), **kwargs)
+
+    monkeypatch.setattr(ev.httpx, "Client", local)
+    assert ev.main(ollama="fixture") == 0
+    assert len(requests) == 48
+    assert "Approved replays: 0" in capsys.readouterr().out
+    files = list((tmp_path / "local_reviews").glob("*.capture.json"))
+    assert len(files) == 12
+    assert all(json.loads(f.read_text())["approved"] is False for f in files)
+    assert ev.main(ollama="fixture") == 0
+    assert ev.main(ollama="fixture-cloud") == 1
+    assert len(requests) == 48

@@ -37,3 +37,6 @@ CyberSentinel_Antigravity_Complete_Plan_Phases_0-8.zip
 .reports/
 backend/.evidence/
 backend/.reports/
+
+# Private offline agent reviews
+backend/local_reviews/
