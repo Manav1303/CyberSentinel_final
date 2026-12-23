@@ -1,5 +1,7 @@
 # Current Status
 
+**Continue from H19** - [Developer handoff and cloud resume instructions](HANDOVER.md). Phase 9 is in progress. 18 of 24 holdout cases are complete.
+
 **Project:** CyberSentinel  
 **Working sequence:** Phases 0–8  
 **Current phase:** Phase 8 — Production Engineering & Release (Completed — MVP Ready)  

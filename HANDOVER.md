@@ -1,9 +1,26 @@
-# Handover Notes
+# CyberSentinel handoff
 
-**Last updated:** 2026-12-20  
-**Completed phase:** Phases 0–8 complete (MVP ready)
+## Start here | 23 December 2026 | Phase 9 in progress
 
-## What was done in Phase 7 audit & Phase 8
+**Next case is H19.** Start from GitHub main with this handoff, after baseline commit 8be08fd. Use a fresh clone. The original working directory has a separate publication clone and an older Git index. Do not stage that nested folder.
+
+### Resume in Google Colab
+
+1. Open [resume_holdout.ipynb](cloud/resume_holdout.ipynb) in a hosted CPU runtime. The other notebook runs the original 12-case comparison. You do not need Docker, the previous owner's Drive or local Ollama.
+2. Verify an unbilled free-tier Google AI Studio project. Add your own key to Colab Secrets as `CYBERSENTINEL_FREE_KEY` and enable access for this notebook only. Never commit or share keys. Only synthetic cases are approved for cloud use.
+3. Run the cell and type `FREE` only after checking billing. H19-H24 run individually, four calls each. Stop on quota errors. On timeout, rerun in the same runtime. Completed cases are skipped. A partially finished case restarts. Save the holdout-v1-H*.json checkpoints before disconnecting and restore them to the runtime working directory if needed.
+4. Verify 24 unique cases and 96 boolean checks in cybersentinel-holdout-24.json. Record the four totals, unexpected decisions and any transport failures separately. Keep prompts and labels fixed. The existing dashboard accepts the 12-case format only.
+
+### Evidence at handoff
+
+- Baseline 28/48, revised 46/48 on the same 12 synthetic cases. Prompt refinement only. No weight training.
+- Unseen cases H01-H18 returned 71/72. Analysis, validation and risk each passed 18/18. Remediation passed 17/18. H12, a stored synthetic alias requiring masking, was the only mismatch. Its original response is unavailable. Investigate separately without replacing the original score.
+- H19-H24 were unscored after repeated 90-second timeouts. No failures or successes have been imputed for these cases. The resume notebook reconstructs the first 18 flags from the observed summary and H12 exception. Original raw outputs are unavailable. The changed batch size limits comparisons.
+- Resume logic passed a simulated timeout after one completed case. No live results for H19-H24 yet. Previous project verification recorded 57 backend tests and frontend build passing. A later combined rerun was blocked by automatic review over unexpected telemetry. Resolve that before rerunning.
+- Next steps: import partial and complete holdout reports, verify rebuild and monitoring, then complete access-control and recovery checks. See [progress and roadmap](docs/CyberSentinel_Progress_and_Roadmap.pdf) for phases 9-14. Older notes below are historical.
+
+## Historical notes
+### Phase 7 audit and Phase 8
 ### Phase 7 audit fixes
 - Added **Scan Jobs** status/history table to `frontend/src/App.tsx`.
 - Added **Acknowledge** action for `sent` disclosures in the disclosure approval inbox.

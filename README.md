@@ -1,5 +1,7 @@
 # CyberSentinel
 
+**Continue from H19** - [Developer handoff and cloud resume instructions](HANDOVER.md). Phase 9 is in progress. 18 of 24 holdout cases are complete.
+
 AI-powered website security intelligence, authorized vulnerability assessment, remediation, and responsible-disclosure platform.
 
 ## Important Project Boundary
