@@ -1,3 +1,4 @@
+import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {cases} from "./src/evalCases.ts";
@@ -21,4 +22,16 @@ test("all 24 without timestamp",()=>{
 test("invalid or inconsistent scores",()=>{
   for(const extra of [{checks:{}},{checks:{H25:row}},{completed:24},{missing:[]},{totals:{}},
     {checks:{H19:{...row,risk:"false"}}}]) assert.throws(()=>read({...partial,...extra}));
+});
+
+test("saved holdout preserves scores and diagnostic gaps",()=>{
+  const report=parseReport(readFileSync(new URL("../cloud/cybersentinel-holdout-24.json",import.meta.url),"utf8"));
+  assert.equal(report.passed,93);
+  assert.deepEqual(report.reviews,["H12 — Cause unknown","H19 — Reference mismatch","H24 — Reference mismatch"]);
+});
+test("versioned baseline and malformed metadata",()=>{
+  const data={...base,dataset:"baseline-v1",prompt_version:"v3",rubric_version:"v1",
+    checks:Object.fromEntries(cases.map(k=>[k,row]))};
+  assert.equal(read(data).versions,"baseline-v1 | Prompt v3 | Rubric v1");
+  assert.throws(()=>read({...data,prompt_version:3}));
 });

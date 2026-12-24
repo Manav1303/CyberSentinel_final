@@ -26,6 +26,12 @@ export function Evaluation() {
       </div>)}
     </div>
     {report && <div className="overflow-x-auto">
+      <p>{report.passed}/{report.ids.length * stages.length} checks passed</p>
+      <p className="mb-3 text-sm text-zinc-400">{report.versions}</p>
+      {report.reviews.length > 0 && <div className="mb-3 text-amber-300">
+        <h3>Remediation review</h3>
+        <ul>{report.reviews.map(reason => <li key={reason}>{reason}</li>)}</ul>
+      </div>}
       <p className="mb-3 text-sm">{report.ids.length} of {report.ids.length + report.missing.length} cases scored
         {report.timestamp && " | " + new Date(report.timestamp).toLocaleString()}</p>
       {report.missing.length > 0 && <p className="mb-3 text-amber-300">Unscored: {report.missing.join(", ")}</p>}

@@ -6,7 +6,9 @@ Phase 9 scoring finished. Import [the score-only report](cloud/cybersentinel-hol
 
 Gemini 3.1 Flash-Lite matched 93/96 checks. Analysis, validation and priority each matched 24/24. Remediation matched 21/24. H19 and H24 differed on references. H12's original response is unavailable, so the cause is unresolved. These are synthetic rubric checks, not real-world accuracy or model training.
 
-**Next work:** Verify baseline, partial and complete reports in the deployed UI. Review reference rules separately for contradictory evidence and unrelated instructions. Preserve this benchmark. Evaluate changes on fresh cases. Version prompt and dataset metadata. Keep API keys in Colab Secrets. No real findings may be sent.
+The baseline runner now labels prompt v3, dataset baseline-v1 and rubric v1. It selects references by title even for uncertain evidence and records only diagnostic flags and scores. The dashboard shows the check total and remediation reasons. The historical holdout has no recorded prompt version.
+
+**Resume here.** Verify legacy, partial and complete reports in the deployed UI. Expect 93/96 for the saved holdout and three remediation reviews. Then prepare fresh synthetic cases for contradictory evidence and unrelated instructions before comparing prompts in free-tier Colab. No v3 improvement has been measured. Preserve the original benchmark. Keep API keys in Colab Secrets. No real findings may be sent.
 
 ## Historical checkpoints (superseded)
 

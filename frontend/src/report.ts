@@ -4,6 +4,9 @@ export const stages = ["analysis", "validation", "risk", "remediation"] as const
 const holdout = Array.from({length: 24}, (_, i) => "H" + String(i + 1).padStart(2, "0"));
 type Row = Record<typeof stages[number], boolean>;
 export type Report = {
+  passed: number;
+  versions: string;
+  reviews: string[];
   timestamp?: string;
   ids: string[];
   missing: string[];
@@ -15,7 +18,7 @@ export function parseReport(text: string): Report {
   const data = JSON.parse(text);
   const held = data?.dataset === "holdout-v1";
   if (data?.model !== "gemini-3.1-flash-lite" ||
-      (!held && (data.dataset !== undefined || data.version !== 1 || !data.timestamp)) ||
+      (!held && ((data.dataset !== undefined && data.dataset !== "baseline-v1") || data.version !== 1 || !data.timestamp)) ||
       (data.timestamp !== undefined && (typeof data.timestamp !== "string" ||
           !Number.isFinite(Date.parse(data.timestamp)))) ||
       !data.checks || typeof data.checks !== "object" || Array.isArray(data.checks)) throw Error();
@@ -28,6 +31,26 @@ export function parseReport(text: string): Report {
       !ids.every(id => stages.every(s => typeof data.checks[id]?.[s] === "boolean"))) throw Error();
   if (data.totals !== undefined && !stages.every(s =>
       data.totals?.[s] === ids.filter(id => data.checks[id][s]).length)) throw Error();
-  return {ids, missing, checks: data.checks, timestamp: data.timestamp,
+  const version = (v: unknown) => {
+    if (v === undefined) return "unknown";
+    if (typeof v !== "string" || !/^v[0-9]{1,5}$/.test(v)) throw Error();
+    return v;
+  };
+  const versions = [data.dataset ?? "Legacy baseline", "Prompt " + version(data.prompt_version),
+    "Rubric " + version(data.rubric_version)].join(" | ");
+  const passed = ids.reduce((sum,id) => sum + stages.filter(s => data.checks[id][s]).length, 0);
+  const reviews = ids.filter(id => !data.checks[id].remediation).map(id => {
+    const d = data.diagnostics?.[id];
+    const reasons = [];
+    if (d?.step_string === false) reasons.push("Invalid step format");
+    else if (d?.keyword_match === false) reasons.push("Missing keyword");
+    if (d?.references_match === false) {
+      reasons.push(d.references_present === false ? "References missing" :
+        d.references_valid === false ? "Invalid reference format" :
+        d.references_known === false ? "Unknown document key" : "Reference mismatch");
+    }
+    return id + " — " + (reasons.join(", ") || "Cause unknown");
+  });
+  return {passed, versions, reviews, ids, missing, checks: data.checks, timestamp: data.timestamp,
     provenance: typeof data.provenance === "string" ? data.provenance.slice(0,250) : undefined};
 }
