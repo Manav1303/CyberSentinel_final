@@ -8,7 +8,18 @@ Gemini 3.1 Flash-Lite matched 93/96 checks. Analysis, validation and priority ea
 
 The baseline runner now labels prompt v3, dataset baseline-v1 and rubric v1. It selects references by title even for uncertain evidence and records only diagnostic flags and scores. The dashboard shows the check total and remediation reasons. The historical holdout has no recorded prompt version.
 
-**Resume here.** Verify legacy, partial and complete reports in the deployed UI. Expect 93/96 for the saved holdout and three remediation reviews. Open [paired_eval.ipynb](cloud/paired_eval.ipynb) in hosted Colab. Verify free tier and allow CYBERSENTINEL_FREE_KEY in Secrets. Type FREE once for five requests on eight new synthetic cases. Import paired-v2.json and paired-v3.json separately. Compare remediation out of eight and record changed IDs. The first three stages are shared. Keep both files separate from the historical holdout. No v3 improvement has been measured. Preserve the original benchmark. Keep API keys in Colab Secrets. No real findings may be sent.
+**Resume here on 25 December 2026.** The paired run is complete. Keep V2 as the comparison reference. No deployment or rollback was performed. Before another cloud run, review the V3 reference instructions and test allowed document keys and empty lists offline. Preserve both original prompts and the rubric. Compare any new candidate against V2 on fresh synthetic cases in free-tier Colab only. Never send real findings or reviewed corrections.
+
+### Paired run saved 24 December 2026
+
+[Hosted notebook at 8d2a844](https://colab.research.google.com/github/Manav1303/CyberSentinel_final/blob/8d2a844a6b71a28243f8d2ab5e58ec18b163c9ba/cloud/paired_eval.ipynb) used Gemini 3.1 Flash-Lite, paired-v1 and rubric v1. Five requests shared the first three stages. Each shared stage passed 8/8.
+
+| Prompt | Remediation | Total | Failed cases |
+| --- | --- | --- | --- |
+| V2 | 6/8 | 30/32 | P02 and P07 |
+| V3 | 0/8 | 24/32 | P01 through P08 |
+
+V2 missed the expected empty reference lists on both unclassified cases. V3 had unknown document keys and reference mismatches on every case. Step and keyword checks passed throughout. Exact returned keys and the underlying cause are unknown. This summary was verified against both score files in Colab. Local copies were unavailable. The original 93/96 holdout remains separate. Deployed dashboard verification is still pending.
 
 ## Historical checkpoints (superseded)
 
