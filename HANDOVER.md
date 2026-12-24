@@ -8,7 +8,7 @@ Gemini 3.1 Flash-Lite matched 93/96 checks. Analysis, validation and priority ea
 
 The baseline runner now labels prompt v3, dataset baseline-v1 and rubric v1. It selects references by title even for uncertain evidence and records only diagnostic flags and scores. The dashboard shows the check total and remediation reasons. The historical holdout has no recorded prompt version.
 
-**Resume here.** Verify legacy, partial and complete reports in the deployed UI. Expect 93/96 for the saved holdout and three remediation reviews. Then prepare fresh synthetic cases for contradictory evidence and unrelated instructions before comparing prompts in free-tier Colab. No v3 improvement has been measured. Preserve the original benchmark. Keep API keys in Colab Secrets. No real findings may be sent.
+**Resume here.** Verify legacy, partial and complete reports in the deployed UI. Expect 93/96 for the saved holdout and three remediation reviews. Open [paired_eval.ipynb](cloud/paired_eval.ipynb) in hosted Colab. Verify free tier and allow CYBERSENTINEL_FREE_KEY in Secrets. Type FREE once for five requests on eight new synthetic cases. Import paired-v2.json and paired-v3.json separately. Compare remediation out of eight and record changed IDs. The first three stages are shared. Keep both files separate from the historical holdout. No v3 improvement has been measured. Preserve the original benchmark. Keep API keys in Colab Secrets. No real findings may be sent.
 
 ## Historical checkpoints (superseded)
 

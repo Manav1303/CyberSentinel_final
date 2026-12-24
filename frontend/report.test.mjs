@@ -35,3 +35,12 @@ test("versioned baseline and malformed metadata",()=>{
   assert.equal(read(data).versions,"baseline-v1 | Prompt v3 | Rubric v1");
   assert.throws(()=>read({...data,prompt_version:3}));
 });
+
+test("paired reports require eight cases and matched versions",()=>{
+  const data={...base,dataset:"paired-v1",rubric_version:"v1",
+    checks:Object.fromEntries(Array.from({length:8},(_,i)=>["P0"+(i+1),row]))};
+  for(const prompt_version of ["v2","v3"]) assert.equal(read({...data,prompt_version}).passed,24);
+  assert.throws(()=>read(data));
+  delete data.checks.P08;
+  assert.throws(()=>read({...data,prompt_version:"v3"}));
+});

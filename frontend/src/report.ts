@@ -16,13 +16,15 @@ export type Report = {
 
 export function parseReport(text: string): Report {
   const data = JSON.parse(text);
+  const paired = data?.dataset === "paired-v1";
+  if (paired && (!["v2","v3"].includes(data.prompt_version) || data.rubric_version !== "v1")) throw Error();
   const held = data?.dataset === "holdout-v1";
   if (data?.model !== "gemini-3.1-flash-lite" ||
-      (!held && ((data.dataset !== undefined && data.dataset !== "baseline-v1") || data.version !== 1 || !data.timestamp)) ||
+      (!held && ((!paired && data.dataset !== undefined && data.dataset !== "baseline-v1") || data.version !== 1 || !data.timestamp)) ||
       (data.timestamp !== undefined && (typeof data.timestamp !== "string" ||
           !Number.isFinite(Date.parse(data.timestamp)))) ||
       !data.checks || typeof data.checks !== "object" || Array.isArray(data.checks)) throw Error();
-  const expected = held ? holdout : cases;
+  const expected = held ? holdout : paired ? ["P01","P02","P03","P04","P05","P06","P07","P08"] : cases;
   const ids = expected.filter(id => Object.hasOwn(data.checks, id));
   const missing = expected.filter(id => !ids.includes(id));
   if (!ids.length || ids.length !== Object.keys(data.checks).length ||
