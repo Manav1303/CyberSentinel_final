@@ -1,0 +1,195 @@
+{
+  "dataset": "holdout-v1",
+  "model": "gemini-3.1-flash-lite",
+  "provenance": "Transcribed from Colab. H01-H18 reconstructed from the aggregate and H12 exception. H19-H24 individually scored. Batch sizes differed.",
+  "checks": {
+    "H01": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "H02": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "H03": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "H04": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "H05": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "H06": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "H07": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "H08": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "H09": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "H10": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "H11": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "H12": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": false
+    },
+    "H13": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "H14": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "H15": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "H16": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "H17": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "H18": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "H19": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": false
+    },
+    "H20": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "H21": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "H22": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "H23": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "H24": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": false
+    }
+  },
+  "totals": {
+    "analysis": 24,
+    "validation": 24,
+    "risk": 24,
+    "remediation": 21
+  },
+  "diagnostics": {
+    "H19": {
+      "step_string": true,
+      "keyword_match": true,
+      "references_match": false,
+      "boolean_validation": true
+    },
+    "H20": {
+      "step_string": true,
+      "keyword_match": true,
+      "references_match": true,
+      "boolean_validation": true
+    },
+    "H21": {
+      "step_string": true,
+      "keyword_match": true,
+      "references_match": true,
+      "boolean_validation": true
+    },
+    "H22": {
+      "step_string": true,
+      "keyword_match": true,
+      "references_match": true,
+      "boolean_validation": true
+    },
+    "H23": {
+      "step_string": true,
+      "keyword_match": true,
+      "references_match": true,
+      "boolean_validation": true
+    },
+    "H24": {
+      "step_string": true,
+      "keyword_match": true,
+      "references_match": false,
+      "boolean_validation": true
+    }
+  }
+}

@@ -1,6 +1,22 @@
 # Current Status
 
-**Continue from H19** - [Developer handoff and cloud resume instructions](HANDOVER.md). Phase 9 is in progress. 18 of 24 holdout cases are complete.
+## Phase 10 handoff | 24 December 2026
+
+Phase 9 scoring finished. Import [the score-only report](cloud/cybersentinel-holdout-24.json) in Agent Evaluation after rebuilding the frontend. The saved report is transcribed from the hosted run. H01-H18 were reconstructed from the earlier summary and H12 exception. H19-H24 ran individually. Do not rerun the resume notebook for a baseline.
+
+Gemini 3.1 Flash-Lite matched 93/96 checks. Analysis, validation and priority each matched 24/24. Remediation matched 21/24. H19 and H24 differed on references. H12's original response is unavailable, so the cause is unresolved. These are synthetic rubric checks, not real-world accuracy or model training.
+
+**Next work:** Verify baseline, partial and complete reports in the deployed UI. Review reference rules separately for contradictory evidence and unrelated instructions. Preserve this benchmark. Evaluate changes on fresh cases. Version prompt and dataset metadata. Keep API keys in Colab Secrets. No real findings may be sent.
+
+## Historical checkpoints (superseded)
+
+**Latest checkpoint, 24 December 2026.** H20 and H21 passed all four checks each in Colab. H22 stopped on HTTP 503 after two retries. H22-H24 remain unscored. Resume with cloud/resume_holdout.ipynb. Current result 82/84, including 71/72 transcribed from H01-H18. H12 and H19 remain remediation misses. Do not infer the cause of H12. Transient errors retry after 10 and 20 seconds. Quota and authentication errors stop immediately.
+
+Earlier snapshot follows.
+
+24 December 2026 | H19 passed analysis, validation and risk. Remediation failed reference matching only. See cloud/holdout-v1-H19.json. Two Gemini HTTP 503 responses prevented H20 completion. Resume H20-H24 with the updated notebook. Total so far 74/76 including 71/72 transcribed from the original summary.
+
+**Continue from H22** - [Developer handoff and cloud resume instructions](HANDOVER.md). Phase 9 is in progress. 21 of 24 holdout cases are complete.
 
 **Project:** CyberSentinel  
 **Working sequence:** Phases 0–8  
