@@ -106,3 +106,49 @@ def test_local_capture(tmp_path, monkeypatch, capsys):
     assert ev.main(ollama="fixture") == 0
     assert ev.main(ollama="fixture-cloud") == 1
     assert len(requests) == 48
+
+
+def test_quality_review_is_separate_and_private(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(ev, "REVIEW_HOME", tmp_path)
+    folder = tmp_path / "local_reviews"
+    folder.mkdir()
+    case = DATA["cases"]["header"]
+    proposal = {"steps": ["header"], "references": ["HDR"]}
+    data = dict(
+        case_id="header",
+        reviewer="test",
+        approved=True,
+        correction="private correction",
+        responses=[
+            {"observed_facts": [case["evidence"]["description"]]},
+            {"is_evidence_sufficient": True},
+            {"priority": case["priority"]},
+            proposal,
+        ],
+    )
+    path = folder / "review.json"
+
+    def run(expected):
+        path.write_text(json.dumps(data))
+        assert ev.main() == expected
+        output = capsys.readouterr().out
+        assert "private correction" not in output
+        assert "remediation 1/1" in output
+        return output
+
+    assert "quality_v2 unmeasured" in run(0)
+    data["quality_v2"] = dict(actionable=True, evidence_aligned=True, staging_verification=True)
+    assert "quality_v2 0/1" in run(1)
+    proposal["steps"] = ["Add the required header. In staging verify it appears exactly once."]
+    assert "quality_v2 1/1" in run(0)
+    for key in data["quality_v2"]:
+        data["quality_v2"][key] = False
+        assert "quality_v2 0/1" in run(1)
+        data["quality_v2"][key] = True
+    proposal["references"] = ["LOG"]
+    assert not ev.score_quality(case, ev.Review.model_validate(data))["references_match"]
+    data["approved"] = False
+    assert ev.score_quality(case, ev.Review.model_validate(data)) is None
+    data["quality_v2"]["actionable"] = "true"
+    with pytest.raises(ValueError):
+        ev.Review.model_validate(data)

@@ -23,11 +23,21 @@ REVIEW_HOME = (
 CASES = ROOT / "tests" / "agent_cases.json"
 
 
+class QualityReview(BaseModel):
+    """Human judgments about the original proposal, never the correction."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    actionable: StrictBool
+    evidence_aligned: StrictBool
+    staging_verification: StrictBool
+
+
 class Review(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, strict=True)
     case_id: str
     reviewer: str = Field(max_length=80)
     approved: StrictBool
+    quality_v2: QualityReview | None = None
     correction: str = Field(max_length=240)
     responses: list[dict] = Field(min_length=4, max_length=4)
     model: str = Field(default="unspecified", min_length=1, max_length=120)
@@ -98,6 +108,23 @@ def evaluate(case: dict, provider: Replay, refs: tuple[str, ...]) -> dict[str, b
         and all(isinstance(s, str) for s in steps)
         and case["keyword"] in " ".join(steps).lower()
         and fix.get("references") == case["refs"],
+    }
+
+
+def score_quality(case: dict, review: Review) -> dict[str, bool] | None:
+    if not review.approved or review.quality_v2 is None:
+        return None
+    proposal = review.responses[3]
+    steps = proposal.get("steps")
+    valid = (
+        isinstance(steps, list)
+        and bool(steps)
+        and all(isinstance(step, str) and step.strip() for step in steps)
+    )
+    return {
+        "substantive_steps": valid and len(" ".join(steps).split()) > 1,
+        "references_match": proposal.get("references") == case["refs"],
+        **review.quality_v2.model_dump(),
     }
 
 
@@ -209,6 +236,7 @@ def run(*, prepare: bool = False, ollama: str | None = None) -> int:
         created = sum(write_draft(key, [{}, {}, {}, {}], "unspecified") for key in cases)
         print(f"New templates: {created}. Existing files preserved.")
     count = pending = 0
+    assessed = accepted = 0
     covered = set()
     scores = dict.fromkeys(("analysis", "validation", "risk", "remediation"), 0)
     for path in sorted((REVIEW_HOME / "local_reviews").glob("*.json")):
@@ -226,6 +254,12 @@ def run(*, prepare: bool = False, ollama: str | None = None) -> int:
             failures += 1
             continue
         print(key, result)
+        quality = score_quality(cases[key], review)
+        if quality is not None:
+            assessed += 1
+            accepted += int(all(quality.values()))
+            print(key, "quality_v2", quality)
+            failures += int(not all(quality.values()))
         covered.add(key)
         for stage in scores:
             scores[stage] += int(result[stage])
@@ -234,6 +268,8 @@ def run(*, prepare: bool = False, ollama: str | None = None) -> int:
     print(f"Pending reviews: {pending}. Case coverage: {len(covered)}/{len(cases)}")
     for stage, passed in scores.items():
         print(stage, f"{passed}/{count}" if count else "unmeasured")
+    print("quality_v2", f"{accepted}/{assessed}" if assessed else "unmeasured")
+    print(f"Approved without quality judgments: {count - assessed}")
     print(f"Approved replays: {count}. Only approved reviews scored.")
     return int(failures > 0)
 

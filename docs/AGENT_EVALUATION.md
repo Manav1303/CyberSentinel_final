@@ -48,3 +48,19 @@ No automated approval or weight updates occur. Treat recorded text as untrusted 
 The last six cases were checked in one temporary Gemini Hydrogen Playground conversation in four successive turns. No search grounding, project credentials or real findings were submitted. All six exact descriptions matched. Sufficiency was true, true, false, false, true, false. Priorities were medium, high, unknown, unknown, medium, unknown. All six proposals matched the intended action and reference, including no citation for the final case. These are manual content checks. They do not establish independent model accuracy or JSON compliance.
 
 The separate test_gemini_graph_transport test exercises the actual provider and graph using mocked HTTP only. No live API key, billing or deployment change was made. The normal investigation route can send real findings, so keep it separate from this synthetic-only evaluation.
+
+## Remediation quality v2
+
+Keep the legacy keyword score for comparisons. For each approved synthetic replay, assess the **original** fourth response before reading the correction. Add this optional top-level field to the local review file. The values below illustrate a missing verification plan.
+
+```json
+"quality_v2": {"actionable": true, "evidence_aligned": true, "staging_verification": false}
+```
+
+- **actionable** requires a concrete control change for confirmed evidence. For insufficient evidence, require a developer review request naming the specific missing observation or contradiction to resolve.
+- **evidence_aligned** requires consistency with the observed final state. Reject invented facts, unqualified claims about an uncertain defect, and changes proposed before required review.
+- **staging_verification** requires a check in staging with an observable expected outcome. For uncertain cases this can be conditional on confirmation.
+
+Example for a truncated response that omits the header section. “Ask a developer to review the complete final response before changing anything. In staging, check whether the required header appears exactly once.” This meets all three criteria. “Review the header” gives neither a specific observation to obtain nor an expected staging result.
+
+Use actual JSON booleans. Omit the entire field until assessed. The replay command also checks for nonblank steps with more than one word in total and exact reference matches. These are format checks only. Human judgments supply the meaning. All five checks must pass. A failed assessed review returns a nonzero exit code. Missing judgments are counted separately and excluded from the quality denominator. Never infer judgments from score-only cloud reports. Keep review files outside Git.

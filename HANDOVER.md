@@ -2,7 +2,7 @@
 
 ## Start here | Phase 10 | 25 December 2026
 
-**Resume here.** Main only. Keep V2 as reference. No prompt was deployed. Next, review whether the rubric measures the quality of the recommended step beyond keyword presence. Use fresh synthetic cases only in hosted free-tier Colab.
+**Resume here.** Main only. V2 remains the reference. The [offline quality rubric](docs/AGENT_EVALUATION.md#remediation-quality-v2) is implemented and tested. Next, have a reviewer assess original synthetic proposals for both sufficient and insufficient evidence. Report quality coverage separately. Historic cloud files contain flags only and cannot be graded retroactively. No human quality scores have been recorded in this change.
 
 [Independent V5 comparison](cloud/independent_v5.ipynb) finished on 25 December 2026. [V2](cloud/independent-v2-v2.json) and [V5](cloud/independent-v2-v5.json) both passed 64/64 checks on S01 through S16. Five calls shared the first three stages. Both passed all 16 remediation checks including the six insufficient named cases and four unclassified cases. No advantage measured. The transcribed score files matched the sorted JSON checksums from Colab. Do not compare percentages across different case sets as a measure of improvement.
 
