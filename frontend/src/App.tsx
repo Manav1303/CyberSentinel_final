@@ -1,7 +1,8 @@
 import { Evaluation } from "./Evaluation";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
-  API_BASE_URL,
+  downloadReport,
+  setAccessToken,
   AgentRunItem,
   AttackFamilyItem,
   AuditLogItem,
@@ -229,8 +230,8 @@ export default function App() {
     setLoading(true);
     setError(null);
     try {
-      const [h, t, sc, sj, f, rep, disc, logs, runs, auths, cat] = await Promise.all([
-        apiRequest<HealthResponse>("/api/v1/health"),
+      const h = await apiRequest<HealthResponse>("/api/v1/health");
+      const [t, sc, sj, f, rep, disc, logs, runs, auths, cat] = await Promise.all([
         apiRequest<TargetItem[]>("/api/v1/targets"),
         apiRequest<ScannerInfo[]>("/api/v1/scanners"),
         apiRequest<ScanJobItem[]>("/api/v1/scans"),
@@ -564,8 +565,24 @@ export default function App() {
             >
               {loading ? "Syncing..." : "Refresh"}
             </button>
+            <button className="text-xs text-zinc-300" onClick={() => window.location.reload()}>
+              Clear session
+            </button>
           </div>
         </header>
+
+        {error && !isHealthy && (
+          <form className="flex gap-3 px-6 py-2 text-xs" onSubmit={event => {
+            event.preventDefault();
+            setAccessToken(String(new FormData(event.currentTarget).get("token") ?? ""));
+            event.currentTarget.reset();
+            void loadAll();
+          }}>
+            <input type="password" autoComplete="off" required name="token" aria-label="Access token"
+              placeholder="Access token" className="rounded bg-zinc-800 px-3 py-2" />
+            <button>Connect with token</button>
+          </form>
+        )}
 
         {/* Mobile Nav */}
         <div className="flex gap-1 overflow-x-auto border-b border-[#26282e] bg-[#17181c] px-4 py-2 md:hidden">
@@ -1131,12 +1148,15 @@ export default function App() {
               {findings.map((f) => (
                 <tr key={f.id} className="hover:bg-[#22242a]">
                   <td className="px-4 py-3"><Badge value={f.severity} /></td>
-                  <td className="px-4 py-3 text-zinc-200">{f.title}</td>
+                  <td className="px-4 py-3 text-zinc-200">{f.title}<div className="text-xs text-zinc-400">Confidence: {f.confidence}</div></td>
                   <td className="px-4 py-3 text-xs uppercase text-zinc-400">{f.scanner_name}</td>
                   <td className="px-4 py-3 font-mono text-xs text-zinc-300">
                     {f.cwe_id ?? f.cve_id ?? "unknown"}
                   </td>
-                  <td className="px-4 py-3"><Badge value={f.status} /></td>
+                  <td className="px-4 py-3">
+                    <Badge value={f.status} />
+                    <FindingReview key={f.status} finding={f} refresh={loadAll} />
+                  </td>
                   <td className="px-4 py-3 font-mono text-xs text-zinc-400">{f.location}</td>
                 </tr>
               ))}
@@ -1232,14 +1252,10 @@ export default function App() {
                     {new Date(r.created_at).toLocaleString()}
                   </td>
                   <td className="px-4 py-3">
-                    <a
-                      href={`${API_BASE_URL}/api/v1/reports/${r.id}/download`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-xs font-medium text-sky-400 hover:underline"
-                    >
+                    <button type="button" className="text-xs text-sky-400 hover:underline"
+                      onClick={() => void downloadReport(r.id).catch(err => setError(err.message))}>
                       Download PDF
-                    </a>
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -1343,6 +1359,19 @@ export default function App() {
                   <tr key={run.id} className="hover:bg-[#22242a]">
                     <td className="px-4 py-3 text-xs text-zinc-200">
                       {run.provider} / {run.model}
+                      {run.analysis_output?.local_review && (
+                        <details className="mt-2 max-w-md whitespace-normal">
+                          <summary className="cursor-pointer text-amber-300">Review proposed fix</summary>
+                          <p>{run.analysis_output.local_review.guidance}</p>
+                          <p>Finding confidence: {run.analysis_output.local_review.confidence}</p>
+                          <pre className="whitespace-pre-wrap break-words">{JSON.stringify(
+                            run.analysis_output.ai_inference?.remediation_proposal, null, 2
+                          )}</pre>
+                          {run.analysis_output.local_review.background.map(ref => (
+                            <p key={ref.chunk_id}>Background only: {ref.title} ({ref.cwe}) · {ref.source} {ref.version}</p>
+                          ))}
+                        </details>
+                      )}
                     </td>
                     <td className="px-4 py-3"><Badge value={run.status} /></td>
                     <td className="px-4 py-3 text-xs text-zinc-400">
@@ -1444,5 +1473,53 @@ function DataTable({
         </tbody>
       </table>
     </section>
+  );
+}
+
+
+function FindingReview({ finding, refresh }: { finding: FindingItem; refresh: () => Promise<void> }) {
+  type Entry = AuditLogItem & { metadata_json: { previous: string; status: string } };
+  const [history, setHistory] = useState<Entry[]>([]);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const path = `/api/v1/findings/${finding.id}`;
+  return (
+    <details className="mt-2 text-xs text-zinc-300" onToggle={event => {
+      if (event.currentTarget.open) {
+        void apiRequest<Entry[]>(path + "/history").then(setHistory).catch(e => setError(e.message));
+      }
+    }}>
+      <summary className="cursor-pointer text-sky-400">Review &amp; history</summary>
+      <form className="mt-2 grid gap-2" onSubmit={async event => {
+        event.preventDefault();
+        const values = new FormData(event.currentTarget);
+        setBusy(true);
+        setError("");
+        try {
+          await apiRequest(path + "/status", {
+            method: "PATCH",
+            body: JSON.stringify({ previous: finding.status, status: values.get("status"),
+              reason: values.get("reason") }),
+          });
+          await refresh();
+        } catch (e) {
+          setError(e instanceof Error ? e.message : "Update failed");
+        } finally { setBusy(false); }
+      }}>
+        <select required name="status" aria-label="New status" defaultValue="" className="bg-zinc-800 p-2">
+          <option value="" disabled>Choose status</option>
+          {["open", "in_progress", "resolved", "false_positive"].filter(s => s !== finding.status)
+            .map(s => <option value={s} key={s}>{s.replace("_", " ")}</option>)}
+        </select>
+        <input required name="reason" maxLength={500} placeholder="Reason or verification note"
+          aria-label="Reason" className="bg-zinc-800 p-2" />
+        <button disabled={busy} className="rounded bg-sky-900 p-2">Save status</button>
+      </form>
+      {error && <p role="alert">{error}</p>}
+      {history.map(h => <p key={h.id} className="mt-2 max-w-xs whitespace-normal break-words">
+        {new Date(h.created_at).toLocaleString()} · {h.actor} · {h.metadata_json.previous}
+        {" → "}{h.metadata_json.status} · {h.reason}
+      </p>)}
+    </details>
   );
 }

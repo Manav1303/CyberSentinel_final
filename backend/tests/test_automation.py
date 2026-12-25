@@ -169,9 +169,7 @@ def test_pdf_report_generation_and_posture_snapshot(
     assert bad_obs.status_code == 422
 
 
-def test_disclosure_blocks_unapproved_send(
-    client: TestClient, db_session: Session
-) -> None:
+def test_disclosure_blocks_unapproved_send(client: TestClient, db_session: Session) -> None:
     _, finding = _seed_target_and_finding(db_session)
 
     draft = client.post(
@@ -209,24 +207,35 @@ def test_complete_pdf_export(client: TestClient, db_session: Session) -> None:
     findings = [first]
     for i in range(1, 30):
         finding = Finding(
-            target_id=target.id, scan_job_id=first.scan_job_id,
-            scanner_name="fixture", rule_id=str(i), severity=FindingSeverity.LOW,
-            title=f"Caf\u00e9 \u2013 Z\u00fcrich ({i})", description="Private fixture detail",
-            confidence="medium", location="https://example.test/" + "W" * 250 + f"/end-{i:02}",
+            target_id=target.id,
+            scan_job_id=first.scan_job_id,
+            scanner_name="fixture",
+            rule_id=str(i),
+            severity=FindingSeverity.LOW,
+            title=f"Caf\u00e9 \u2013 Z\u00fcrich ({i})",
+            description="Private fixture detail",
+            confidence="medium",
+            location="https://example.test/" + "W" * 250 + f"/end-{i:02}",
         )
         db_session.add(finding)
         findings.append(finding)
     db_session.commit()
-    response = client.post("/api/v1/reports", json={
-        "target_id": target.id, "report_type": "executive",
-    })
+    response = client.post(
+        "/api/v1/reports",
+        json={
+            "target_id": target.id,
+            "report_type": "executive",
+        },
+    )
     assert response.status_code == 201
     download = client.get(f"/api/v1/reports/{response.json()['id']}/download")
     pages = re.findall(rb"\nstream\n(.*?)\nendstream", download.content, re.S)
     assert len(pages) > 1
     texts = [
-        "\n".join(bytes.fromhex(token.decode()).decode("cp1252")
-                  for token in re.findall(rb"<([A-F0-9]+)> Tj", page))
+        "\n".join(
+            bytes.fromhex(token.decode()).decode("cp1252")
+            for token in re.findall(rb"<([A-F0-9]+)> Tj", page)
+        )
         for page in pages
     ]
     for number, text in enumerate(texts, 1):
@@ -237,7 +246,7 @@ def test_complete_pdf_export(client: TestClient, db_session: Session) -> None:
     assert "Private fixture detail" not in combined
     assert "Limitations:" in texts[-1]
     for finding in findings:
-        page, = [text for text in texts if finding.id in text]
+        (page,) = [text for text in texts if finding.id in text]
         assert combined.count(finding.id) == 1
         assert finding.location in "".join(page.split())
         assert "Confidence: medium" in page
@@ -252,4 +261,104 @@ def test_oversized_pdf_record_and_unicode_fallback() -> None:
     assert all(len(chunk) <= 170 for chunk in chunks)
     assert sum(bytes.fromhex(c.decode()).count(b"W") for c in chunks) == 8500
     for index, offset in enumerate(re.findall(rb"(\d{10}) 00000 n", pdf), 1):
-        assert pdf[int(offset):].startswith(f"{index} 0 obj".encode())
+        assert pdf[int(offset) :].startswith(f"{index} 0 obj".encode())
+
+
+def test_dashboard_reads(client: TestClient, db_session: Session, monkeypatch) -> None:
+    from app.database import session
+
+    monkeypatch.setattr(session, "engine", db_session.get_bind())
+    for route in (
+        "health",
+        "targets",
+        "scanners",
+        "scans",
+        "findings",
+        "reports",
+        "disclosures",
+        "audit-logs",
+        "agents/runs",
+        "authorizations",
+        "catalog/tests",
+    ):
+        response = client.get(f"/api/v1/{route}", headers={"Origin": "http://127.0.0.1:5173"})
+        assert response.status_code == 200, route
+        assert response.headers["access-control-allow-origin"] == "http://127.0.0.1:5173"
+
+
+def test_synthetic_report_round_trip(client: TestClient, db_session: Session) -> None:
+    import hashlib
+
+    target, finding = _seed_target_and_finding(db_session)
+    target_id, finding_id = target.id, finding.id
+    for version in (1, 2):
+        response = client.post(
+            "/api/v1/reports",
+            json={
+                "target_id": target_id,
+                "report_type": "executive",
+            },
+        )
+        assert response.status_code == 201
+        report = response.json()
+        db_session.expunge_all()
+        assert client.get(f"/api/v1/targets/{target_id}").json()["status"] == "passive_only"
+        assert client.get("/api/v1/findings").json()[0]["id"] == finding_id
+        records = client.get("/api/v1/reports").json()
+        assert report in records and len(records) == version
+        assert report["version"] == version
+        pdf = client.get(f"/api/v1/reports/{report['id']}/download").content
+        assert hashlib.sha256(pdf).hexdigest() == report["sha256_hash"]
+        assert finding_id.encode().hex().upper().encode() in pdf
+
+
+def test_roles_and_remediation_history(
+    client: TestClient, db_session: Session, monkeypatch
+) -> None:
+    import hashlib
+
+    from app.core.config import AccessAccount, get_settings
+
+    _, finding = _seed_target_and_finding(db_session)
+    url = f"/api/v1/findings/{finding.id}"
+    monkeypatch.setattr(
+        get_settings(),
+        "access_accounts",
+        [
+            AccessAccount(
+                name="Reviewer", role="reviewer", digest=hashlib.sha256(b"fixture").hexdigest()
+            ),
+            AccessAccount(name="Owner", role="admin", digest=hashlib.sha256(b"owner").hexdigest()),
+        ],
+    )
+    assert client.get(url).status_code == 401
+    client.headers["Authorization"] = "Bearer invalid"
+    assert client.get(url).status_code == 401
+    client.headers["Authorization"] = "Bearer fixture"
+    assert client.get(url).status_code == 200
+    assert client.get("/api/v1/knowledge/documents").status_code == 403
+    assert client.get("/api/v1/scans/example/evidence").status_code == 403
+    assert client.post("/api/v1/reports", json={}).status_code == 403
+    body = {"previous": "open", "status": "in_progress", "reason": " "}
+    assert client.patch(url + "/status", json=body).status_code == 422
+    body["reason"] = "Review started"
+    assert client.patch(url + "/status", json=body).status_code == 200
+    assert client.patch(url + "/status", json=body).status_code == 409
+    body.update(previous="in_progress", status="resolved", reason="Checked fixture")
+    assert client.patch(url + "/status", json=body).status_code == 200
+    db_session.expunge_all()
+    assert client.get(url).json()["status"] == "resolved"
+    logs = client.get(url + "/history").json()
+    assert len(logs) == 2
+    assert logs[0]["metadata_json"] == {"previous": "in_progress", "status": "resolved"}
+    assert logs[0]["actor"] == "Reviewer"
+    client.headers["Authorization"] = "Bearer owner"
+    assert client.get("/api/v1/scans/example/evidence").status_code == 200
+
+
+def test_shared_mode_requires_accounts(client: TestClient, monkeypatch) -> None:
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "app_env", "production")
+    monkeypatch.setattr(get_settings(), "access_accounts", [])
+    assert client.get("/api/v1/findings").status_code == 403

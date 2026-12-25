@@ -2,7 +2,9 @@
 
 ## Start here | Product verification | 25 December 2026
 
-**Resume here.** Main only. PDF pagination and 30-finding regression passed. Inspect the rendered PDF next, then follow the [product audit](docs/PRODUCT_AUDIT.md) step 2. Unsupported glyphs display as Unicode codes with embedded ActualText. Verify the local services before the dashboard walkthrough. Keep V2 and pause prompt experiments.
+**Resume here.** Main only. Restore PostgreSQL health on the configured port 5433, verify the API and dashboard together, then inspect the rendered 30-finding PDF and exercise Review & history after refresh. Docker access was denied. Automatic review stopped live servers and combined verification over unrelated telemetry. Live connectivity and the production build remain unconfirmed.
+
+The offline regression suite covers pagination, dashboard API reads, report persistence and hashes, local reference matching after generation, and role-controlled finding history. Reference excerpts stay local. Unsupported PDF glyphs display as Unicode codes. Access accounts require configuration for shared use (see README). Keep V2 and pause prompt experiments.
 
 ## Previous evaluation checkpoint
 

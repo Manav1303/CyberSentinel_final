@@ -318,3 +318,27 @@ def test_gemini_graph_transport(monkeypatch):
     assert (state["prompt_tokens"], state["completion_tokens"]) == (28, 16)
     assert state["report_section"]["observed_evidence"] == evidence
     assert state["report_section"]["ai_inference"]["risk_assessment"] == stages[2][1]
+
+
+def test_local_review_provenance(db_session: Session) -> None:
+    from app.services.knowledge_service import ingest_document
+
+    finding = _seed_finding(db_session, description="Synthetic observation")
+    provider = RecordingTestProvider()
+    run = agent_service.investigate_finding(db_session, finding_id=finding.id, provider=provider)
+    assert run.analysis_output["local_review"]["background"] == []
+    assert run.analysis_output["local_review"]["needs_review"]
+    doc = ingest_document(
+        db_session,
+        source_name="Local guide",
+        source_version="1",
+        license_info="fixture",
+        title="Review",
+        content="CWE-693 LOCAL_ONLY",
+    )
+    run = agent_service.investigate_finding(db_session, finding_id=finding.id, provider=provider)
+    review = run.analysis_output["local_review"]
+    assert review["background"][0]["document_id"] == doc.id
+    assert review["confidence"] == finding.confidence
+    assert "LOCAL_ONLY" not in str(provider.prompts)
+    assert "LOCAL_ONLY" not in str(run.analysis_output)

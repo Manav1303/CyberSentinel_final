@@ -105,6 +105,14 @@ export interface AuditLogItem {
 export interface AgentRunItem {
   id: string;
   workflow_name: string;
+  analysis_output?: {
+    local_review?: {
+      confidence: string;
+      guidance: string;
+      background: { chunk_id: string; source: string; version: string; title: string; cwe: string }[];
+    };
+    ai_inference?: { remediation_proposal?: unknown };
+  };
   finding_id: string | null;
   provider: string;
   model: string;
@@ -170,16 +178,39 @@ export interface AttackFamilyItem {
   description: string;
 }
 
+let accessToken = "";
+
+export function setAccessToken(token: string) {
+  accessToken = token.trim();
+}
+
+export async function downloadReport(id: string) {
+  const response = await fetch(`${API_BASE_URL}/api/v1/reports/${id}/download`, {
+    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+  });
+  if (!response.ok) throw new Error(`Download failed (HTTP ${response.status})`);
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(await response.blob());
+  link.download = `report-${id}.pdf`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+}
+
 export async function apiRequest<T>(
   path: string,
   init?: RequestInit,
 ): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
-    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
     ...init,
+    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}),
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
+    signal: init?.signal ?? (!init?.method || init.method === "GET"
+      ? AbortSignal.timeout(15000) : undefined),
   });
   if (!response.ok) {
-    let detail = `HTTP ${response.status}`;
+    let detail = path.endsWith("/health") && response.status === 503
+      ? "API reachable, database unavailable. Check PostgreSQL and refresh."
+      : `HTTP ${response.status}`;
     try {
       const errBody = (await response.json()) as { detail?: string };
       if (errBody.detail) detail = errBody.detail;

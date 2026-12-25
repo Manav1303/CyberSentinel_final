@@ -1,14 +1,23 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
+from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT_ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
 
 
+class AccessAccount(BaseModel):
+    name: str = Field(min_length=1, max_length=128)
+    role: Literal["reviewer", "admin"]
+    digest: str = Field(pattern="^[0-9a-f]{64}$")
+
+
 class Settings(BaseSettings):
     """Centralized backend configuration loaded from environment variables."""
 
+    access_accounts: list[AccessAccount] = Field(default_factory=list)
     app_name: str = "CyberSentinel API"
     app_version: str = "0.1.0"
     app_env: str = "development"

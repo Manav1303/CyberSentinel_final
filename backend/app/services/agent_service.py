@@ -18,6 +18,7 @@ from app.models.entities import (
     Finding,
 )
 from app.services.authorization_service import record_audit_log
+from app.services.knowledge_service import search_knowledge
 
 
 class AgentWorkflowError(Exception):
@@ -117,7 +118,30 @@ def investigate_finding(
         db.refresh(run)
         return run
 
-    run.analysis_output = final_state["report_section"]
+    # Attach background locally after generation. No knowledge excerpts go to the provider.
+    references = []
+    if finding.cwe_id and finding.cwe_id.strip():
+        code = finding.cwe_id.strip().upper()
+        for ref in search_knowledge(db, query="", cwe_id=code, limit=3):
+            if code in ref.cwe_ids:
+                references.append({
+                    "document_id": ref.document_id, "chunk_id": ref.chunk_id,
+                    "source": ref.source_name, "version": ref.source_version,
+                    "title": ref.title, "cwe": code,
+                })
+    run.analysis_output = {
+        **final_state["report_section"],
+        "local_review": {
+            "background": references,
+            "confidence": finding.confidence,
+            "needs_review": True,
+            "guidance": (
+                "Check the proposed fix against the original evidence and background sources."
+                if references and finding.evidence_id else
+                "Missing evidence link or matching reference. Require developer review."
+            ),
+        },
+    }
     run.prompt_tokens = int(final_state["prompt_tokens"])
     run.completion_tokens = int(final_state["completion_tokens"])
     run.latency_ms = int(final_state["latency_ms"])

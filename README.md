@@ -1,6 +1,12 @@
 # CyberSentinel
 
-**Current priority** - [Complete PDF reporting and verify the single-user workflow](docs/PRODUCT_AUDIT.md). [Handoff](HANDOVER.md)
+**Current priority** - [Verify live API connectivity and dashboard operation](HANDOVER.md). [Original product audit](docs/PRODUCT_AUDIT.md)
+
+### Review access
+
+Single-user development without accounts requires a loopback client. Keep this mode isolated from proxies. For Docker bridge clients or shared use, configure ACCESS_ACCOUNTS on the backend as a JSON array of objects with name, role and digest. Each digest is the lowercase SHA-256 hex of a unique high-entropy bearer token. Keep tokens private. Use HTTPS for remote connections. Set APP_ENV to production outside development. Missing accounts then block application data.
+
+The reviewer role can read dashboard records and reports and update finding status with a reason. The admin role has full API access including raw evidence. Roles span all targets. This is not tenant isolation or OIDC. The dashboard offers token entry when disconnected and keeps the token in memory until reload. Clear session before switching accounts.
 
 
 AI-powered website security intelligence, authorized vulnerability assessment, remediation, and responsible-disclosure platform.
