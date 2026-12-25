@@ -2,7 +2,7 @@
 
 ## Start here | Product verification | 25 December 2026
 
-**Resume here.** Main only. Restore PostgreSQL health on the configured port 5433, verify the API and dashboard together, then inspect the rendered 30-finding PDF and exercise Review & history after refresh. Docker access was denied. Automatic review stopped live servers and combined verification over unrelated telemetry. Live connectivity and the production build remain unconfirmed.
+**Resume here.** Main only. [Component plan](docs/COMPONENT_PLAN.md) step 1 passed local checks. Next build the single-target view. The earlier deployment restored dashboard and API connectivity. Check the new tables and PDF after rebuilding the containers. Keep model experiments paused until review data is ready.
 
 The offline regression suite covers pagination, dashboard API reads, report persistence and hashes, local reference matching after generation, and role-controlled finding history. Reference excerpts stay local. Unsupported PDF glyphs display as Unicode codes. Access accounts require configuration for shared use (see README). Keep V2 and pause prompt experiments.
 

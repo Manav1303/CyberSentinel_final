@@ -12,6 +12,7 @@ from sqlalchemy.pool import StaticPool
 from app.database.session import Base, get_db
 from app.main import app
 from app.models.entities import (
+    Evidence,
     Finding,
     FindingSeverity,
     OperatingMode,
@@ -241,6 +242,7 @@ def test_complete_pdf_export(client: TestClient, db_session: Session) -> None:
     for number, text in enumerate(texts, 1):
         assert f"Page {number}" in text
     combined = "".join(texts)
+    assert combined.count("Evidence ID: not linked") == 30
     assert "Total Findings: 30" in combined
     assert "Caf\u00e9 \u2013 Z\u00fcrich (29)" in combined
     assert "Private fixture detail" not in combined
@@ -291,7 +293,23 @@ def test_synthetic_report_round_trip(client: TestClient, db_session: Session) ->
 
     target, finding = _seed_target_and_finding(db_session)
     target_id, finding_id = target.id, finding.id
+    evidence = Evidence(
+        scan_job_id=finding.scan_job_id,
+        storage_reference="private-fixture-path",
+        sha256_hash=hashlib.sha256(b"fixture").hexdigest(),
+    )
+    db_session.add(evidence)
+    db_session.flush()
+    evidence_id = evidence.id
+    finding.evidence_id = evidence_id
+    db_session.commit()
     for version in (1, 2):
+        if version == 2:
+            change = client.patch(
+                f"/api/v1/findings/{finding_id}/status",
+                json={"previous": "open", "status": "resolved", "reason": "Fixture reviewed"},
+            )
+            assert change.status_code == 200
         response = client.post(
             "/api/v1/reports",
             json={
@@ -309,7 +327,18 @@ def test_synthetic_report_round_trip(client: TestClient, db_session: Session) ->
         assert report["version"] == version
         pdf = client.get(f"/api/v1/reports/{report['id']}/download").content
         assert hashlib.sha256(pdf).hexdigest() == report["sha256_hash"]
-        assert finding_id.encode().hex().upper().encode() in pdf
+        text = "\n".join(
+            bytes.fromhex(token.decode()).decode("cp1252")
+            for token in re.findall(rb"<([A-F0-9]+)> Tj", pdf)
+        )
+        assert finding_id in text
+        assert f"Target ID: {target_id}" in text
+        assert f"Evidence ID: {evidence_id}" in text
+        assert "private-fixture-path" not in text
+        assert ("Status: open" if version == 1 else "Status: resolved") in text
+        if version == 1:
+            first_id, first_pdf = report["id"], pdf
+    assert client.get(f"/api/v1/reports/{first_id}/download").content == first_pdf
 
 
 def test_roles_and_remediation_history(

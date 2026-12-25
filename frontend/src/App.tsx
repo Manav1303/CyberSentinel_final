@@ -508,6 +508,10 @@ export default function App() {
     { id: "audit", label: "Audit & Agents", count: auditLogs.length },
   ];
 
+  const targetUrls = useMemo(
+    () => new Map(targets.map(target => [target.id, target.canonical_url])),
+    [targets],
+  );
   const ready = access === "ready";
   const signIn = access === "signed-out" || access === "invalid";
   const isHealthy = health?.status === "ok" && health?.database === "connected";
@@ -1184,12 +1188,15 @@ export default function App() {
 
           {tab === "findings" && (
             <DataTable
-              headers={["Severity", "Title", "Scanner", "CWE / CVE", "Status", "Location"]}
+              headers={["Target", "Severity", "Title", "Scanner", "CWE / CVE", "Status", "Location"]}
               empty="No findings stored yet."
               rowCount={findings.length}
             >
               {findings.map((f) => (
                 <tr key={f.id} className="hover:bg-[#22242a]">
+                  <td className="max-w-xs whitespace-normal break-all px-4 py-3 text-xs text-zinc-300">
+                    {targetUrls.get(f.target_id) ?? f.target_id}
+                  </td>
                   <td className="px-4 py-3"><Badge value={f.severity} /></td>
                   <td className="px-4 py-3 text-zinc-200">{f.title}<div className="text-xs text-zinc-400">Confidence: {f.confidence}</div></td>
                   <td className="px-4 py-3 text-xs uppercase text-zinc-400">{f.scanner_name}</td>
@@ -1280,12 +1287,15 @@ export default function App() {
 
           {tab === "reports" && (
             <DataTable
-              headers={["Type", "Version", "SHA-256", "Created", "Download"]}
+              headers={["Target", "Type", "Version", "SHA-256", "Created", "Download"]}
               empty="No reports generated yet."
               rowCount={reports.length}
             >
               {reports.map((r) => (
                 <tr key={r.id} className="hover:bg-[#22242a]">
+                  <td className="max-w-xs whitespace-normal break-all px-4 py-3 text-xs text-zinc-300">
+                    {targetUrls.get(r.target_id) ?? r.target_id}
+                  </td>
                   <td className="px-4 py-3 capitalize text-zinc-200">{r.report_type}</td>
                   <td className="px-4 py-3 text-zinc-300">v{r.version}</td>
                   <td className="px-4 py-3 font-mono text-xs text-zinc-400">

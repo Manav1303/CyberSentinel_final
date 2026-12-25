@@ -115,6 +115,7 @@ def generate_target_report(
 
     lines = [
         f"Target: {target.canonical_url} (mode={target.mode.value}, status={target.status.value})",
+        f"Target ID: {target.id}",
         f"Organization: {target.organization_name} | Owner: {target.owner_name}",
         f"Report Type: {report_type} | Version: {version}",
         f"Total Findings: {len(findings)}",
@@ -128,6 +129,8 @@ def generate_target_report(
             cwe = f.cwe_id or "unknown"
             lines.append(
                 f"[{f.severity.value.upper()}] {f.title} ({cwe})\n"
+                f"Status: {f.status.value.replace('_', ' ')}\n"
+                f"Evidence ID: {f.evidence_id or 'not linked'}\n"
                 f"ID: {f.id}\nLocation: {f.location}\n"
                 f"Source: {f.scanner_name} | Rule: {f.rule_id} | Confidence: {f.confidence}\n\n"
             )
@@ -135,7 +138,8 @@ def generate_target_report(
         [
             "",
             "Limitations:\n"
-            "- Evidence reflects only authorized assessments within approved scope.\n"
+            "- Status reflects the review record at export time. Closure is not proof of a fix.\n"
+            "- Evidence IDs reference records only. Raw evidence is excluded.\n"
             "- AI analysis is advisory and does not authorize scanning or prove prod fixes.",
         ]
     )
