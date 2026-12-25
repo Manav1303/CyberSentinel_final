@@ -70,16 +70,6 @@ jobs:
           docker compose up --build --force-recreate --wait --wait-timeout 180 postgres redis backend frontend
           curl -fsS http://127.0.0.1:8000/api/v1/health
           curl -fsS http://127.0.0.1:8000/api/v1/targets -o /dev/null
-      - name: Install browser test dependencies
-        run: |
-          npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test@1.56.1
-          npx playwright install --with-deps chromium
-      - name: Test dashboard twice
-        run: npx playwright test e2e/smoke.spec.ts --repeat-each=2 --workers=1 --reporter=list
-      - name: Show container status after a failure
-        if: failure()
-        working-directory: .
-        run: docker compose ps -a
       - name: Rehearse database restore in a disposable CI database
         working-directory: .
         run: |
@@ -92,3 +82,17 @@ jobs:
             done
             cmp "/tmp/$POSTGRES_DB.check" /tmp/cs_restore_ci.check
           '
+      - name: Select browser for dashboard tests
+        run: |
+          if command -v google-chrome >/dev/null; then
+            google-chrome --version
+            echo "DASHBOARD_BROWSER=chrome" >> "$GITHUB_ENV"
+          else
+            ./node_modules/.bin/playwright install chromium
+          fi
+      - name: Test dashboard twice
+        run: ./node_modules/.bin/playwright test e2e/smoke.spec.ts --repeat-each=2 --workers=1 --reporter=list
+      - name: Show container status after a failure
+        if: failure()
+        working-directory: .
+        run: docker compose ps -a

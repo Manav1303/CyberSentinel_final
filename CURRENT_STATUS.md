@@ -2,7 +2,7 @@
 
 ## Start here | Product verification | 25 December 2026
 
-**Resume here.** Main only. Commit 26d3f49 was deployed. Two browser filter passes succeeded, Prometheus recovered and Grafana is healthy. Both historical PDFs returned 404 but matched local originals. Rebuild backend for the storage fix, then compare both API downloads with their saved hashes. Hosted frontend CI failed in the combined dashboard step. Check the separate steps on the next push. Training still requires 12 human judgments. See [component plan](docs/COMPONENT_PLAN.md).
+**Resume here.** Main only. Deployed 17a2e31. Both historical PDFs returned 200 with matching checksums twice. API, database, dashboard, Prometheus and Grafana passed twice. Backend CI passed. Browser dependency installation failed in [frontend CI](https://github.com/Manav1303/CyberSentinel_final/actions/runs/51801564647). Next verify the revised workflow on GitHub. No Docker rebuild needed for this CI-only change. Training still awaits 12 human judgments.
 
 The offline regression suite covers pagination, dashboard API reads, report persistence and hashes, local reference matching after generation, and role-controlled finding history. Reference excerpts stay local. Unsupported PDF glyphs display as Unicode codes. Access accounts require configuration for shared use (see README). Keep V2 and pause prompt experiments.
 
