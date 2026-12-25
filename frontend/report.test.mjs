@@ -87,3 +87,12 @@ test("independent cloud results preserve the V4 regression",()=>{
     });
   }
 });
+
+test("S cohort is isolated from the earlier independent run",()=>{
+  const data={...base,dataset:"independent-v2",rubric_version:"v1",prompt_version:"v5",
+    checks:Object.fromEntries(Array.from({length:16},(_,i)=>["S"+String(i+1).padStart(2,"0"),row]))};
+  assert.equal(read(data).passed,48);
+  assert.equal(read({...data,prompt_version:"v2"}).passed,48);
+  assert.throws(()=>read({...data,prompt_version:"v4"}));
+  assert.throws(()=>read({...data,dataset:"independent-v1",prompt_version:"v2"}));
+});

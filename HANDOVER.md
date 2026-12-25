@@ -2,7 +2,9 @@
 
 ## Start here | Phase 10 | 25 December 2026
 
-**Resume here.** Stay on main. Keep V2 as the reference. Do not promote V4 or repeat the completed datasets. Next, test the distinction between named topics with insufficient evidence and unclassified cases. Keep reference selection independent of evidence sufficiency. Preserve the original prompts and rubric. Use new synthetic cases and hosted free-tier Colab only for future model calls.
+**Resume here.** Main only. Keep V2 as reference. No prompt was deployed. Next, review whether the rubric measures the quality of the recommended step beyond keyword presence. Use fresh synthetic cases only in hosted free-tier Colab.
+
+[Independent V5 comparison](cloud/independent_v5.ipynb) finished on 25 December 2026. [V2](cloud/independent-v2-v2.json) and [V5](cloud/independent-v2-v5.json) both passed 64/64 checks on S01 through S16. Five calls shared the first three stages. Both passed all 16 remediation checks including the six insufficient named cases and four unclassified cases. No advantage measured. The transcribed score files matched the sorted JSON checksums from Colab. Do not compare percentages across different case sets as a measure of improvement.
 
 ### Independent comparison completed 25 December 2026
 

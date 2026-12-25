@@ -160,3 +160,35 @@ def test_independent_cohort():
     for r in reports:
         assert r["dataset"] == "independent-v1"
         assert all(all(row.values()) for row in r["checks"].values())
+
+
+def test_v5_independent():
+    def load(version):
+        notebook = json.loads((ROOT / f"cloud/independent_{version}.ipynb").read_text())
+        scope = {"__name__": "offline"}
+        exec("".join(notebook["cells"][1]["source"]), scope)
+        return scope
+
+    old, new = load("v4"), load("v5")
+    assert old["V2"] == new["V2"]
+    for stage in ("analysis", "validation", "risk"):
+        assert old["STAGES"][stage] == new["STAGES"][stage]
+    cases = new["FIXTURES"]["cases"]
+    assert list(cases) == [f"S{i:02}" for i in range(1, 17)]
+    prior = {c["evidence"]["description"] for c in old["FIXTURES"]["cases"].values()}
+    descriptions = {c["evidence"]["description"] for c in cases.values()}
+    assert len(descriptions) == 16 and not prior.intersection(descriptions)
+    calls = []
+
+    def mock(prompt):
+        calls.append(prompt)
+        return {
+            str(i): {"step": c["keyword"], "references": c["refs"]}
+            for i, c in enumerate(cases.values(), 1)
+        }
+
+    a, b = new["compare"](mock)
+    assert len(calls) == 5 and calls[3].split("\n", 1)[1] == calls[4].split("\n", 1)[1]
+    assert a["dataset"] == b["dataset"] == "independent-v2"
+    assert (a["prompt_version"], b["prompt_version"]) == ("v2", "v5")
+    assert all(row["remediation"] for row in b["checks"].values())
