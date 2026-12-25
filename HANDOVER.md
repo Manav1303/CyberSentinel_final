@@ -2,7 +2,9 @@
 
 ## Start here | Phase 10 | 25 December 2026
 
-**Resume here.** The paired-v2 run is complete. Do not rerun it. Verify the deployed Agent Evaluation file picker using the two reports below. Check that switching from V2 to V4 clears the Q07 warning. The local parser and React renderer passed. No deployed instance was verified and no prompt was promoted.
+**Resume here.** Keep V2 as the reference. Prepare an independent synthetic evaluation of V4 before promotion. Use hosted Colab only for model calls. Work on main only. Do not rerun paired-v2.
+
+Local browser verification passed twice on the Vite frontend. Importing V2 showed 31/32 and a Q07 reference mismatch. Switching to V4 showed 32/32 and removed the warning. The API was unreachable. The dashboard now withholds the grade during loading or failed refresh. Saved report imports still work offline. Nine frontend report tests and TypeScript passed. The connected backend and a hosted dashboard still need separate verification.
 
 | Report | Analysis | Validation | Risk | Remediation | Total |
 | --- | --- | --- | --- | --- | --- |

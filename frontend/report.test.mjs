@@ -52,3 +52,16 @@ test("fresh comparison rejects mixed cohorts and prompts",()=>{
   assert.throws(()=>read({...data,prompt_version:"v3"}));
   assert.throws(()=>read({...data,dataset:"paired-v1",prompt_version:"v2"}));
 });
+
+test("saved paired-v2 reports isolate the Q07 change",()=>{
+  const load = v => parseReport(readFileSync(new URL("../cloud/paired-v2-"+v+".json",import.meta.url),"utf8"));
+  const previous = load("v2"), candidate = load("v4");
+  assert.deepEqual(previous.ids,candidate.ids);
+  assert.equal(previous.passed,31);
+  assert.deepEqual(previous.reviews,["Q07 — Reference mismatch"]);
+  assert.equal(candidate.passed,32);
+  assert.deepEqual(candidate.reviews,[]);
+  for (const id of previous.ids) {
+    assert.deepEqual(candidate.checks[id],{...previous.checks[id], remediation:true});
+  }
+});

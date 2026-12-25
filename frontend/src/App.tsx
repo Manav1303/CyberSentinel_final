@@ -254,6 +254,7 @@ export default function App() {
       setAuthorizations(auths);
       setCatalog(cat);
     } catch (err) {
+      setHealth(null);
       setError(err instanceof Error ? err.message : "Failed to load data from backend.");
     } finally {
       setLoading(false);
@@ -595,7 +596,18 @@ export default function App() {
           )}
 
           <div hidden={tab !== "evaluation"}><Evaluation /></div>
-          {tab === "dashboard" && (
+          {tab === "dashboard" && (loading || !isHealthy) && (
+            <section role="status" className="rounded-xl border border-zinc-800 bg-[#1a1b20] p-6">
+              <h2 className="font-semibold text-white">
+                {loading ? "Loading dashboard" : "Security score unavailable"}
+              </h2>
+              <p className="mt-2 text-sm text-zinc-400">
+                {loading ? "Checking the API and database connection." :
+                  "The dashboard needs current data. Check the API and database, then select Refresh. You can still import saved reports in Agent Evaluation."}
+              </p>
+            </section>
+          )}
+          {tab === "dashboard" && !loading && isHealthy && (
             <div className="grid gap-4 xl:grid-cols-12">
               {/* Center/Left Main Panels */}
               <div className="space-y-4 xl:col-span-8">
