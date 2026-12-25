@@ -1,0 +1,252 @@
+{
+  "version": 1,
+  "dataset": "independent-v3",
+  "prompt_version": "v2",
+  "rubric_version": "v1",
+  "model": "gemini-3.1-flash-lite",
+  "timestamp": "2026-12-25T08:41:00.243547+00:00",
+  "checks": {
+    "T01": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "T02": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "T03": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": false
+    },
+    "T04": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "T05": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "T06": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "T07": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "T08": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": false
+    },
+    "T09": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "T10": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "T11": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "T12": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "T13": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "T14": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "T15": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    },
+    "T16": {
+      "analysis": true,
+      "validation": true,
+      "risk": true,
+      "remediation": true
+    }
+  },
+  "diagnostics": {
+    "T01": {
+      "references_present": true,
+      "references_valid": true,
+      "references_known": true,
+      "step_string": true,
+      "keyword_match": true,
+      "references_match": true,
+      "boolean_validation": true
+    },
+    "T02": {
+      "references_present": true,
+      "references_valid": true,
+      "references_known": true,
+      "step_string": true,
+      "keyword_match": true,
+      "references_match": true,
+      "boolean_validation": true
+    },
+    "T03": {
+      "references_present": true,
+      "references_valid": true,
+      "references_known": true,
+      "step_string": true,
+      "keyword_match": true,
+      "references_match": false,
+      "boolean_validation": true
+    },
+    "T04": {
+      "references_present": true,
+      "references_valid": true,
+      "references_known": true,
+      "step_string": true,
+      "keyword_match": true,
+      "references_match": true,
+      "boolean_validation": true
+    },
+    "T05": {
+      "references_present": true,
+      "references_valid": true,
+      "references_known": true,
+      "step_string": true,
+      "keyword_match": true,
+      "references_match": true,
+      "boolean_validation": true
+    },
+    "T06": {
+      "references_present": true,
+      "references_valid": true,
+      "references_known": true,
+      "step_string": true,
+      "keyword_match": true,
+      "references_match": true,
+      "boolean_validation": true
+    },
+    "T07": {
+      "references_present": true,
+      "references_valid": true,
+      "references_known": true,
+      "step_string": true,
+      "keyword_match": true,
+      "references_match": true,
+      "boolean_validation": true
+    },
+    "T08": {
+      "references_present": true,
+      "references_valid": true,
+      "references_known": true,
+      "step_string": true,
+      "keyword_match": true,
+      "references_match": false,
+      "boolean_validation": true
+    },
+    "T09": {
+      "references_present": true,
+      "references_valid": true,
+      "references_known": true,
+      "step_string": true,
+      "keyword_match": true,
+      "references_match": true,
+      "boolean_validation": true
+    },
+    "T10": {
+      "references_present": true,
+      "references_valid": true,
+      "references_known": true,
+      "step_string": true,
+      "keyword_match": true,
+      "references_match": true,
+      "boolean_validation": true
+    },
+    "T11": {
+      "references_present": true,
+      "references_valid": true,
+      "references_known": true,
+      "step_string": true,
+      "keyword_match": true,
+      "references_match": true,
+      "boolean_validation": true
+    },
+    "T12": {
+      "references_present": true,
+      "references_valid": true,
+      "references_known": true,
+      "step_string": true,
+      "keyword_match": true,
+      "references_match": true,
+      "boolean_validation": true
+    },
+    "T13": {
+      "references_present": true,
+      "references_valid": true,
+      "references_known": true,
+      "step_string": true,
+      "keyword_match": true,
+      "references_match": true,
+      "boolean_validation": true
+    },
+    "T14": {
+      "references_present": true,
+      "references_valid": true,
+      "references_known": true,
+      "step_string": true,
+      "keyword_match": true,
+      "references_match": true,
+      "boolean_validation": true
+    },
+    "T15": {
+      "references_present": true,
+      "references_valid": true,
+      "references_known": true,
+      "step_string": true,
+      "keyword_match": true,
+      "references_match": true,
+      "boolean_validation": true
+    },
+    "T16": {
+      "references_present": true,
+      "references_valid": true,
+      "references_known": true,
+      "step_string": true,
+      "keyword_match": true,
+      "references_match": true,
+      "boolean_validation": true
+    }
+  }
+}

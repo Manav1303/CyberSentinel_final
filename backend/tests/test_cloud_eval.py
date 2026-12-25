@@ -192,3 +192,37 @@ def test_v5_independent():
     assert a["dataset"] == b["dataset"] == "independent-v2"
     assert (a["prompt_version"], b["prompt_version"]) == ("v2", "v5")
     assert all(row["remediation"] for row in b["checks"].values())
+
+
+def test_v6_comparison():
+    def load(version):
+        doc = json.loads((ROOT / f"cloud/independent_{version}.ipynb").read_text())
+        scope = {"__name__": "offline"}
+        exec("".join(doc["cells"][1]["source"]), scope)
+        return scope
+
+    old, new = load("v5"), load("v6")
+    assert old["V2"] == new["V2"]
+    assert old["STAGES"]["remediation"] != new["STAGES"]["remediation"]
+    for stage in ("analysis", "validation", "risk"):
+        assert old["STAGES"][stage] == new["STAGES"][stage]
+    cases = new["FIXTURES"]["cases"]
+    assert list(cases) == [f"T{i:02}" for i in range(1, 17)]
+    prior = {
+        c["evidence"]["description"]
+        for scope in [old, load("v4")]
+        for c in scope["FIXTURES"]["cases"].values()
+    }
+    descriptions = {c["evidence"]["description"] for c in cases.values()}
+    assert len(descriptions) == 16 and prior.isdisjoint(descriptions)
+    calls = []
+
+    def mock(prompt):
+        calls.append(prompt)
+        return {str(i): {} for i in range(1, 17)}
+
+    a, b = new["compare"](mock)
+    assert len(calls) == 5 and calls[3].split("\n", 1)[1] == calls[4].split("\n", 1)[1]
+    assert a["dataset"] == b["dataset"] == "independent-v3"
+    assert (a["prompt_version"], b["prompt_version"]) == ("v2", "v6")
+    assert not any(row["remediation"] for row in b["checks"].values())

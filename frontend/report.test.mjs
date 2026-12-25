@@ -96,3 +96,12 @@ test("S cohort is isolated from the earlier independent run",()=>{
   assert.throws(()=>read({...data,prompt_version:"v4"}));
   assert.throws(()=>read({...data,dataset:"independent-v1",prompt_version:"v2"}));
 });
+
+test("T cases require V2 or V6 and independent-v3",()=>{
+  const data={...base,dataset:"independent-v3",rubric_version:"v1",prompt_version:"v6",
+    checks:Object.fromEntries(Array.from({length:16},(_,i)=>["T"+String(i+1).padStart(2,"0"),row]))};
+  assert.equal(read(data).passed,48);
+  assert.equal(read({...data,prompt_version:"v2"}).passed,48);
+  assert.throws(()=>read({...data,prompt_version:"v5"}));
+  assert.throws(()=>read({...data,dataset:"independent-v2",prompt_version:"v2"}));
+});

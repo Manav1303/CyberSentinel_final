@@ -2,7 +2,9 @@
 
 ## Start here | Phase 10 | 25 December 2026
 
-**Resume here.** Main only. V2 remains the reference. The [offline quality rubric](docs/AGENT_EVALUATION.md#remediation-quality-v2) is implemented and tested. Next, have a reviewer assess original synthetic proposals for both sufficient and insufficient evidence. Report quality coverage separately. Historic cloud files contain flags only and cannot be graded retroactively. No human quality scores have been recorded in this change.
+**Resume here.** Main only. Keep V2. Do not promote V6. Next test deterministic reference assignment from the trusted title mapping separately from generated prose. Preserve the original raw rubric and report any assisted scores separately. Require explicit developer review for unclassified evidence. Do not repeat completed sets.
+
+[Independent V6 comparison](cloud/independent_v6.ipynb) on T01 through T16 used five hosted requests. All 48 shared checks passed. [V2](cloud/independent-v3-v2.json) passed 14/16 remediation checks with reference mismatches on T03 and T08. [V6](cloud/independent-v3-v6.json) passed 0/16. The cached responses used title strings instead of the required keys for all 12 named cases. The four unclassified cases returned empty lists but lacked the review keyword. T03 requested evidence without explicitly asking for review. These are rubric results only. Both transcribed reports matched Colab checksums. No human quality score was inferred.
 
 [Independent V5 comparison](cloud/independent_v5.ipynb) finished on 25 December 2026. [V2](cloud/independent-v2-v2.json) and [V5](cloud/independent-v2-v5.json) both passed 64/64 checks on S01 through S16. Five calls shared the first three stages. Both passed all 16 remediation checks including the six insufficient named cases and four unclassified cases. No advantage measured. The transcribed score files matched the sorted JSON checksums from Colab. Do not compare percentages across different case sets as a measure of improvement.
 
