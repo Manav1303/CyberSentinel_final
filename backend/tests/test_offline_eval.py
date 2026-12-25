@@ -141,6 +141,19 @@ def test_quality_review_is_separate_and_private(tmp_path, monkeypatch, capsys):
     assert "quality_v2 0/1" in run(1)
     proposal["steps"] = ["Add the required header. In staging verify it appears exactly once."]
     assert "quality_v2 1/1" in run(0)
+    duplicate = folder / "duplicate.json"
+    duplicate.write_text(path.read_text())
+    assert ev.main(require_quality=True) == 2
+    output = capsys.readouterr().out
+    assert "Human quality coverage: 1/12" in output
+    assert "private correction" not in output
+    duplicate.unlink()
+    with monkeypatch.context() as patch:
+        subset = tmp_path / "fixtures.json"
+        subset.write_text(json.dumps({"cases": {"header": case}, "documents": DATA["documents"]}))
+        patch.setattr(ev, "CASES", subset)
+        assert ev.main(require_quality=True) == 0
+        assert "Human quality coverage: 1/1" in capsys.readouterr().out
     for key in data["quality_v2"]:
         data["quality_v2"][key] = False
         assert "quality_v2 0/1" in run(1)

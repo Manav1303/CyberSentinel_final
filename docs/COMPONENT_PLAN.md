@@ -11,9 +11,22 @@ Build one small change at a time on main. Test each change before moving on. Rep
 | 5 | Model readiness | Collect approved quality judgments for all 12 synthetic cases. Keep the independent evaluation set separate. Choose a cloud training method before any paid run or upload. |
 | 6 | Release | Repeat the browser workflow and inspect PDFs, verify backup restore, monitoring and CI, then confirm GitHub main matches the tested commit. |
 
-## Checkpoint
+## Checkpoint | 25 December 2026
 
-Step 1 implemented and tested locally. Deployment and visual checks remain open. Next build step 2. No model weights updated.
+Steps 1 to 4 implemented. Target selection persists between reports and findings. Open history refreshes on status changes. The latest completed proposal accompanies its recorded observation and separate references.
 
-Backend from backend/ — Python -m pytest tests/test_automation.py -q --tb=short (10 passed, two dependency warnings). Ruff passed on app/services/report_service.py and tests/test_automation.py.
-Frontend from frontend/ — node --test connection.test.mjs report.test.mjs (16 passed), tsc --noEmit and vite build --outDir node_modules/.cs-review-check passed.
+Step 5. Run python offline_eval.py --require-quality in backend. Exit 2 with 0/12 distinct approved quality judgments. Duplicate reviews cannot replace missing cases. Keep independent evaluation data separate. No training, uploads or model changes.
+
+Step 6. API healthy at migration 0006. Deployed Prometheus scrape still returns 403. Local code permits internal backend GET /metrics in opt-in Docker development. Docker denied deployment. Rebuild, verify monitoring and repeat the dashboard workflow twice. Confirm GitHub main and CI.
+
+## Checks passed twice
+
+Run the backend checks with python -m pytest from backend. The combined run was blocked by automatic review over unrelated telemetry. These focused groups passed independently.
+
+- tests/test_automation.py -k "pdf or synthetic_report" (4). Both eight-page renders included the final record and limitations. Renderer warned about missing fonts.
+- tests/test_automation.py -k "roles or synthetic_report" (2). Reopening, history, stale edits and version preservation.
+- tests/test_agents.py -k "local_review or langgraph_workflow" (2, mock provider).
+- tests/test_offline_eval.py (16, scoring only).
+- tests/test_automation.py tests/test_security_phase8.py -k "compose_monitoring or grafana or metrics_endpoint" (3, external connections disabled).
+- Frontend node --test targetView.test.mjs connection.test.mjs report.test.mjs (18), tsc --noEmit and node node_modules/vite/bin/vite.js build --outDir node_modules/.cs-release-check.
+- Schema-only PostgreSQL restores matched 17 tables and 166 columns. Both disposable databases removed. The PostgreSQL 18 client emitted a transaction_timeout setting unsupported by the server. Only this setting was omitted from the rehearsal SQL. Full data recovery is unverified.

@@ -105,6 +105,12 @@ export interface AuditLogItem {
 export interface AgentRunItem {
   id: string;
   workflow_name: string;
+  observed_evidence?: {
+    title?: string;
+    confidence?: string;
+    evidence_id?: string | null;
+    rule_id?: string;
+  };
   analysis_output?: {
     local_review?: {
       confidence: string;

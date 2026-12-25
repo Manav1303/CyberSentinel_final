@@ -44,6 +44,8 @@ jobs:
         run: npm ci
       - name: Typecheck
         run: npm run typecheck
+      - name: Check reports, access state and target filtering
+        run: node --experimental-strip-types --test report.test.mjs connection.test.mjs targetView.test.mjs
       - name: Build production bundle
         run: npm run build
       - name: Verify Compose API URL in the frontend image
@@ -60,8 +62,23 @@ jobs:
           docker compose up -d --no-deps frontend
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:5173/ | grep -F 'id="root"'
       - name: Test dashboard against local Compose services
+        env:
+          LOCAL_DOCKER_DASHBOARD: "true"
+          VITE_API_BASE_URL: http://127.0.0.1:8000
         run: |
           docker compose up --build --wait postgres redis backend frontend
           npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test@1.56.1
           npx playwright install --with-deps chromium
-          npx playwright test e2e/smoke.spec.ts
+          npx playwright test e2e/smoke.spec.ts --repeat-each=2
+      - name: Rehearse database restore in a disposable CI database
+        working-directory: .
+        run: |
+          docker compose exec -T postgres sh -ec '
+            pg_dump -U "$POSTGRES_USER" -Fc -f /tmp/ci.dump "$POSTGRES_DB"
+            createdb -U "$POSTGRES_USER" cs_restore_ci
+            pg_restore --exit-on-error -U "$POSTGRES_USER" -d cs_restore_ci /tmp/ci.dump
+            for db in "$POSTGRES_DB" cs_restore_ci; do
+              psql -XAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$db" -c "SELECT version_num FROM alembic_version; SELECT count(*) FROM findings;" > "/tmp/$db.check"
+            done
+            cmp "/tmp/$POSTGRES_DB.check" /tmp/cs_restore_ci.check
+          '

@@ -2,7 +2,7 @@
 
 ## Start here | Product verification | 25 December 2026
 
-**Resume here.** Main only. [Component plan](docs/COMPONENT_PLAN.md) step 1 passed local checks. Next build the single-target view. The earlier deployment restored dashboard and API connectivity. Check the new tables and PDF after rebuilding the containers. Keep model experiments paused until review data is ready.
+**Resume here.** Main only. [Component plan and verification](docs/COMPONENT_PLAN.md) steps 1-4 implemented. Next run docker compose up -d --build --no-deps backend frontend. Confirm the Prometheus target recovers from 403. Twice check target selection, review history and report downloads with isolated fixtures. Confirm GitHub main and CI. Training awaits 12 human judgments.
 
 The offline regression suite covers pagination, dashboard API reads, report persistence and hashes, local reference matching after generation, and role-controlled finding history. Reference excerpts stay local. Unsupported PDF glyphs display as Unicode codes. Access accounts require configuration for shared use (see README). Keep V2 and pause prompt experiments.
 

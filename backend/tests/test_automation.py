@@ -381,6 +381,14 @@ def test_roles_and_remediation_history(
     assert len(logs) == 2
     assert logs[0]["metadata_json"] == {"previous": "in_progress", "status": "resolved"}
     assert logs[0]["actor"] == "Reviewer"
+    assert [log["reason"] for log in logs] == ["Checked fixture", "Review started"]
+    assert all(datetime.fromisoformat(log["created_at"]) for log in logs)
+    assert client.get("/api/v1/findings/other/history").json() == []
+    body.update(previous="resolved", status="open", reason="Further review")
+    assert client.patch(url + "/status", json=body).status_code == 200
+    db_session.expunge_all()
+    assert client.get(url).json()["status"] == "open"
+    assert client.get(url + "/history").json()[0]["reason"] == "Further review"
     client.headers["Authorization"] = "Bearer owner"
     assert client.get("/api/v1/scans/example/evidence").status_code == 200
 
@@ -423,3 +431,37 @@ def test_local_docker_access_is_opt_in(monkeypatch) -> None:
     monkeypatch.setattr(settings, "app_env", "production")
     with pytest.raises(HTTPException):
         require_access(request)
+
+
+def test_compose_monitoring_only_reads_metrics(monkeypatch) -> None:
+    from fastapi import HTTPException, Request
+
+    from app.core.access import require_access
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "access_accounts", [])
+    monkeypatch.setattr(settings, "app_env", "development")
+    monkeypatch.setattr(settings, "local_docker_dashboard", True)
+
+    def check(path):
+        route = next(r for r in app.routes if r.path == path)
+        request = Request(
+            {
+                "type": "http",
+                "method": "GET",
+                "route": route,
+                "path": path,
+                "client": ("172.18.0.5", 45678),
+                "server": ("backend", 8000),
+                "headers": [(b"host", b"backend:8000")],
+            }
+        )
+        require_access(request)
+
+    check("/metrics")
+    with pytest.raises(HTTPException):
+        check("/api/v1/findings")
+    monkeypatch.setattr(settings, "app_env", "production")
+    with pytest.raises(HTTPException):
+        check("/metrics")

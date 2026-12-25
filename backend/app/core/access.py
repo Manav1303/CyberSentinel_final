@@ -26,7 +26,13 @@ REVIEW_READS = {
 def _local_dashboard(request: Request) -> bool:
     # Docker Desktop forwards loopback connections through its internal network.
     # Only opt in on a trusted bridge with the API published on 127.0.0.1.
-    if request.url.hostname not in {"localhost", "127.0.0.1", "::1"}:
+    metrics = (
+        request.scope["route"].path == "/metrics"
+        and request.method == "GET"
+        and request.url.hostname == "backend"
+        and "origin" not in request.headers
+    )
+    if not metrics and request.url.hostname not in {"localhost", "127.0.0.1", "::1"}:
         return False
     origin = request.headers.get("origin")
     if origin and origin not in {"http://localhost:5173", "http://127.0.0.1:5173"}:

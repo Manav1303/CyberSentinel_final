@@ -216,7 +216,7 @@ def collect(model: str, cases: dict, refs: dict) -> int:
     return made
 
 
-def run(*, prepare: bool = False, ollama: str | None = None) -> int:
+def run(*, prepare: bool = False, ollama: str | None = None, require_quality: bool = False) -> int:
     fixtures = json.loads(CASES.read_text(encoding="utf-8"))
     cases = fixtures["cases"]
     documents = fixtures["documents"]
@@ -238,6 +238,7 @@ def run(*, prepare: bool = False, ollama: str | None = None) -> int:
     count = pending = 0
     assessed = accepted = 0
     covered = set()
+    judged = set()
     scores = dict.fromkeys(("analysis", "validation", "risk", "remediation"), 0)
     for path in sorted((REVIEW_HOME / "local_reviews").glob("*.json")):
         try:
@@ -256,6 +257,7 @@ def run(*, prepare: bool = False, ollama: str | None = None) -> int:
         print(key, result)
         quality = score_quality(cases[key], review)
         if quality is not None:
+            judged.add(key)
             assessed += 1
             accepted += int(all(quality.values()))
             print(key, "quality_v2", quality)
@@ -271,16 +273,28 @@ def run(*, prepare: bool = False, ollama: str | None = None) -> int:
     print("quality_v2", f"{accepted}/{assessed}" if assessed else "unmeasured")
     print(f"Approved without quality judgments: {count - assessed}")
     print(f"Approved replays: {count}. Only approved reviews scored.")
+    missing = sorted(set(cases) - judged)
+    print(f"Human quality coverage: {len(judged)}/{len(cases)}")
+    if missing:
+        print("Missing judgments:", ", ".join(missing))
+    if require_quality and (missing or not cases or count != assessed):
+        print("Review incomplete. Model readiness cannot be confirmed.")
+        return 2
     return int(failures > 0)
 
 
-def main(*, prepare: bool = False, ollama: str | None = None) -> int:
+def main(*, prepare: bool = False, ollama: str | None = None, require_quality: bool = False) -> int:
     with tracing_context(enabled=False):
-        return run(prepare=prepare, ollama=ollama)
+        return run(prepare=prepare, ollama=ollama, require_quality=require_quality)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--require-quality",
+        action="store_true",
+        help="Require approved human judgments for every distinct fixture",
+    )
     parser.add_argument("--prepare", action="store_true", help="Create missing review templates")
     parser.add_argument("--ollama", metavar="MODEL", help="Collect synthetic cases on localhost")
     raise SystemExit(main(**vars(parser.parse_args())))

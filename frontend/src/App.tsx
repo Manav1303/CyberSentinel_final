@@ -1,3 +1,4 @@
+import { selectRecords } from "./targetView";
 import { accessFailure, connectionLabel, type AccessState } from "./connection";
 import { Evaluation } from "./Evaluation";
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -496,14 +497,26 @@ export default function App() {
     }
   };
 
+  const [viewId, setViewId] = useState("");
+  const visibleFindings = selectRecords(findings, viewId);
+  const visibleReports = selectRecords(reports, viewId);
+  const latestProposals = useMemo(() => {
+    const byFinding = new Map<string, AgentRunItem>();
+    for (const run of agentRuns) {
+      if (run.finding_id && run.status === "completed" && !byFinding.has(run.finding_id)) {
+        byFinding.set(run.finding_id, run);
+      }
+    }
+    return byFinding;
+  }, [agentRuns]);
   const navItems: { id: TabId; label: string; count?: number }[] = [
     { id: "evaluation", label: "Agent Evaluation" },
     { id: "dashboard", label: "Dashboard" },
-    { id: "findings", label: "Risks & Findings", count: findings.length },
+    { id: "findings", label: "Risks & Findings", count: visibleFindings.length },
     { id: "targets", label: "Targets & Auth", count: targets.length },
     { id: "scans", label: "Scans & Checks", count: scans.length },
     { id: "catalog", label: "Attack Catalog", count: catalog.length },
-    { id: "reports", label: "Reports", count: reports.length },
+    { id: "reports", label: "Reports", count: visibleReports.length },
     { id: "disclosures", label: "Disclosures", count: disclosures.length },
     { id: "audit", label: "Audit & Agents", count: auditLogs.length },
   ];
@@ -763,7 +776,7 @@ export default function App() {
                       <h2 className="text-sm font-semibold text-white">Top Risks</h2>
                       <button
                         type="button"
-                        onClick={() => setTab("findings")}
+                        onClick={() => { setViewId(""); setTab("findings"); }}
                         className="text-[11px] text-zinc-400 hover:text-white"
                       >
                         View all →
@@ -936,6 +949,10 @@ export default function App() {
                     <td className="px-4 py-3"><Badge value={t.mode} /></td>
                     <td className="px-4 py-3"><Badge value={t.status} /></td>
                     <td className="space-x-2 px-4 py-3">
+                      <button type="button" className="text-xs font-medium text-sky-300 hover:underline"
+                        onClick={() => { setViewId(t.id); setTab("findings"); }}>
+                        View findings &amp; reports
+                      </button>
                       {t.status === "passive_only" && (
                         <button
                           type="button"
@@ -1186,26 +1203,47 @@ export default function App() {
             </div>
           )}
 
+          {(tab === "findings" || tab === "reports") && (
+            <section className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-zinc-800 bg-[#1a1b20] p-4 text-sm">
+              <label className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+                Target
+                <select className="min-w-0 max-w-full rounded border border-zinc-700 bg-zinc-900 p-2"
+                  value={viewId} onChange={event => setViewId(event.target.value)}>
+                  <option value="">All targets</option>
+                  {viewId && !targetUrls.has(viewId) && <option value={viewId}>Target unavailable</option>}
+                  {targets.map(t => <option key={t.id} value={t.id}>{t.canonical_url}</option>)}
+                </select>
+              </label>
+              {(["findings", "reports"] as const).map(section => (
+                <button key={section} aria-pressed={tab === section} onClick={() => setTab(section)}
+                  className="rounded px-3 py-2 capitalize text-zinc-300 aria-pressed:bg-sky-900 aria-pressed:text-white">
+                  {section} ({section === "findings" ? visibleFindings.length : visibleReports.length})
+                </button>
+              ))}
+            </section>
+          )}
           {tab === "findings" && (
             <DataTable
               headers={["Target", "Severity", "Title", "Scanner", "CWE / CVE", "Status", "Location"]}
-              empty="No findings stored yet."
-              rowCount={findings.length}
+              empty={viewId ? "No findings for this target." : "No findings stored yet."}
+              rowCount={visibleFindings.length}
             >
-              {findings.map((f) => (
+              {visibleFindings.map((f) => (
                 <tr key={f.id} className="hover:bg-[#22242a]">
                   <td className="max-w-xs whitespace-normal break-all px-4 py-3 text-xs text-zinc-300">
                     {targetUrls.get(f.target_id) ?? f.target_id}
                   </td>
                   <td className="px-4 py-3"><Badge value={f.severity} /></td>
-                  <td className="px-4 py-3 text-zinc-200">{f.title}<div className="text-xs text-zinc-400">Confidence: {f.confidence}</div></td>
+                  <td className="px-4 py-3 text-zinc-200">{f.title}<div className="text-xs text-zinc-400">Confidence: {f.confidence}</div>
+                    <ProposalReview run={latestProposals.get(f.id)} />
+                  </td>
                   <td className="px-4 py-3 text-xs uppercase text-zinc-400">{f.scanner_name}</td>
                   <td className="px-4 py-3 font-mono text-xs text-zinc-300">
                     {f.cwe_id ?? f.cve_id ?? "unknown"}
                   </td>
                   <td className="px-4 py-3">
                     <Badge value={f.status} />
-                    <FindingReview key={f.status} finding={f} refresh={loadAll} />
+                    <FindingReview finding={f} refresh={loadAll} />
                   </td>
                   <td className="px-4 py-3 font-mono text-xs text-zinc-400">{f.location}</td>
                 </tr>
@@ -1288,10 +1326,10 @@ export default function App() {
           {tab === "reports" && (
             <DataTable
               headers={["Target", "Type", "Version", "SHA-256", "Created", "Download"]}
-              empty="No reports generated yet."
-              rowCount={reports.length}
+              empty={viewId ? "No reports for this target." : "No reports generated yet."}
+              rowCount={visibleReports.length}
             >
-              {reports.map((r) => (
+              {visibleReports.map((r) => (
                 <tr key={r.id} className="hover:bg-[#22242a]">
                   <td className="max-w-xs whitespace-normal break-all px-4 py-3 text-xs text-zinc-300">
                     {targetUrls.get(r.target_id) ?? r.target_id}
@@ -1412,19 +1450,7 @@ export default function App() {
                   <tr key={run.id} className="hover:bg-[#22242a]">
                     <td className="px-4 py-3 text-xs text-zinc-200">
                       {run.provider} / {run.model}
-                      {run.analysis_output?.local_review && (
-                        <details className="mt-2 max-w-md whitespace-normal">
-                          <summary className="cursor-pointer text-amber-300">Review proposed fix</summary>
-                          <p>{run.analysis_output.local_review.guidance}</p>
-                          <p>Finding confidence: {run.analysis_output.local_review.confidence}</p>
-                          <pre className="whitespace-pre-wrap break-words">{JSON.stringify(
-                            run.analysis_output.ai_inference?.remediation_proposal, null, 2
-                          )}</pre>
-                          {run.analysis_output.local_review.background.map(ref => (
-                            <p key={ref.chunk_id}>Background only: {ref.title} ({ref.cwe}) · {ref.source} {ref.version}</p>
-                          ))}
-                        </details>
-                      )}
+                      {run.status === "completed" && <ProposalReview run={run} />}
                     </td>
                     <td className="px-4 py-3"><Badge value={run.status} /></td>
                     <td className="px-4 py-3 text-xs text-zinc-400">
@@ -1536,15 +1562,27 @@ function FindingReview({ finding, refresh }: { finding: FindingItem; refresh: ()
   const [history, setHistory] = useState<Entry[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+  const [pending, setPending] = useState(false);
   const path = `/api/v1/findings/${finding.id}`;
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    setHistory([]);
+    setHistoryError("");
+    setPending(true);
+    apiRequest<Entry[]>(path + "/history")
+      .then(rows => { if (active) setHistory(rows); })
+      .catch(() => { if (active) setHistoryError("History unavailable. Close and reopen to retry."); })
+      .finally(() => { if (active) setPending(false); });
+    return () => { active = false; };
+  }, [open, path, finding.status]);
   return (
-    <details className="mt-2 text-xs text-zinc-300" onToggle={event => {
-      if (event.currentTarget.open) {
-        void apiRequest<Entry[]>(path + "/history").then(setHistory).catch(e => setError(e.message));
-      }
-    }}>
+    <details className="mt-2 text-xs text-zinc-300" open={open}
+      onToggle={event => setOpen(event.currentTarget.open)}>
       <summary className="cursor-pointer text-sky-400">Review &amp; history</summary>
-      <form className="mt-2 grid gap-2" onSubmit={async event => {
+      <form key={finding.status} className="mt-2 grid gap-2" onSubmit={async event => {
         event.preventDefault();
         const values = new FormData(event.currentTarget);
         setBusy(true);
@@ -1570,10 +1608,48 @@ function FindingReview({ finding, refresh }: { finding: FindingItem; refresh: ()
         <button disabled={busy} className="rounded bg-sky-900 p-2">Save status</button>
       </form>
       {error && <p role="alert">{error}</p>}
+      <h4 className="mt-3 font-medium text-white">Status history</h4>
+      {pending && <p role="status">Loading history...</p>}
+      {historyError && <p role="alert">{historyError}</p>}
+      {!pending && !historyError && !history.length && <p>No status changes recorded.</p>}
       {history.map(h => <p key={h.id} className="mt-2 max-w-xs whitespace-normal break-words">
-        {new Date(h.created_at).toLocaleString()} · {h.actor} · {h.metadata_json.previous}
-        {" → "}{h.metadata_json.status} · {h.reason}
+        <span className="block font-medium text-sky-200">
+          {h.metadata_json.previous.replace("_", " ")} &rarr; {h.metadata_json.status.replace("_", " ")}
+        </span>
+        {h.reason}
+        <span className="block text-zinc-400">{h.actor} &middot; {new Date(h.created_at).toLocaleString()}</span>
       </p>)}
+    </details>
+  );
+}
+
+
+function ProposalReview({ run }: { run?: AgentRunItem }) {
+  if (!run) return <p className="mt-1 text-xs text-zinc-500">No completed AI review</p>;
+  const review = run.analysis_output?.local_review;
+  const evidence = run.observed_evidence;
+  const proposal = run.analysis_output?.ai_inference?.remediation_proposal;
+  const steps = proposal && typeof proposal === "object" && "steps" in proposal
+    && Array.isArray(proposal.steps) ? proposal.steps.filter(
+      (step): step is string => typeof step === "string" && !!step.trim()
+    ) : [];
+  return (
+    <details className="mt-2 min-w-56 max-w-md whitespace-normal break-words text-xs leading-5">
+      <summary className="cursor-pointer text-sky-300">Review proposed fix</summary>
+      <div className="mt-2 space-y-2 rounded border border-zinc-700 bg-zinc-900 p-3">
+        <h4 className="font-semibold text-white">Recorded observation</h4>
+        <p>{evidence?.title || "No title recorded"} &middot; Confidence: {evidence?.confidence ?? review?.confidence ?? "unknown"}</p>
+        <p>Evidence ID: {evidence?.evidence_id || "Not linked"}</p>
+        <h4 className="font-semibold text-white">AI suggestion</h4>
+        {steps.length ? <ol className="list-decimal pl-4">
+          {steps.map((step, i) => <li key={i}>{step}</li>)}
+        </ol> : <p>No structured steps recorded.</p>}
+        <h4 className="font-semibold text-white">Background references</h4>
+        {review?.background?.length ? review.background.map(ref => (
+          <p key={ref.chunk_id}>{ref.title} ({ref.cwe}) &middot; {ref.source} {ref.version}</p>
+        )) : <p>No matching references.</p>}
+        <p className="text-amber-300">{review?.guidance || "Developer review required before use."}</p>
+      </div>
     </details>
   );
 }

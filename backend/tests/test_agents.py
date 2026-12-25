@@ -340,5 +340,9 @@ def test_local_review_provenance(db_session: Session) -> None:
     review = run.analysis_output["local_review"]
     assert review["background"][0]["document_id"] == doc.id
     assert review["confidence"] == finding.confidence
+    assert run.observed_evidence["evidence_id"] is None
+    assert "Require developer review" in review["guidance"]
+    assert run.analysis_output["ai_inference"]["remediation_proposal"]["steps"]
+    assert "background" not in run.observed_evidence
     assert "LOCAL_ONLY" not in str(provider.prompts)
     assert "LOCAL_ONLY" not in str(run.analysis_output)
