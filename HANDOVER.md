@@ -1,14 +1,23 @@
 # CyberSentinel handoff
 
-## Phase 10 handoff | 24 December 2026
+## Start here | Phase 10 | 25 December 2026
+
+**Next action: run the fresh V2 versus V4 comparison once.** The V4 candidate has passed offline contract tests only. V2 is the reference. Nothing was deployed. The previous checkpoint is 884f3fc. Do not repeat the holdout or paired-v1.
+
+1. On an up-to-date main checkout, confirm cloud/paired_v4.ipynb is present. Open [paired_v4.ipynb in hosted Colab](https://colab.research.google.com/github/Manav1303/CyberSentinel_final/blob/main/cloud/paired_v4.ipynb) or upload that notebook from the checkout. Check the heading says paired-v2 and Q01 through Q08.
+2. Use a hosted CPU and your own verified free-tier project. Store the key only in Colab Secrets as CYBERSENTINEL_FREE_KEY. Grant access only to the reviewed notebook. Run the code cell and enter FREE once for five requests. Use synthetic cases only. Never upload real findings or reviewed corrections.
+3. Save paired-v2-v2.json and paired-v2-v4.json from the Colab Files panel before ending the session. Import each in Agent Evaluation. Confirm dataset paired-v2, rubric v1, prompts v2 and v4 respectively, and identical analysis, validation and risk checks for all eight IDs.
+4. Record both remediation scores out of eight, changed IDs and diagnostic flags here. Check Q02 and Q07 for empty references. If execution stops, record the error and last completed step before retrying. Do not infer a score from a partial run. Verify the deployed dashboard separately.
+
+Offline verification passed 12 Python and 8 frontend tests, Ruff and TypeScript. V4 changes reference wording, including how to return an empty list. The dashboard distinguishes the two datasets. No live V4 score exists yet.
+
+## Previous results | 24 December 2026
 
 Phase 9 scoring finished. Import [the score-only report](cloud/cybersentinel-holdout-24.json) in Agent Evaluation after rebuilding the frontend. The saved report is transcribed from the hosted run. H01-H18 were reconstructed from the earlier summary and H12 exception. H19-H24 ran individually. Do not rerun the resume notebook for a baseline.
 
 Gemini 3.1 Flash-Lite matched 93/96 checks. Analysis, validation and priority each matched 24/24. Remediation matched 21/24. H19 and H24 differed on references. H12's original response is unavailable, so the cause is unresolved. These are synthetic rubric checks, not real-world accuracy or model training.
 
 The baseline runner now labels prompt v3, dataset baseline-v1 and rubric v1. It selects references by title even for uncertain evidence and records only diagnostic flags and scores. The dashboard shows the check total and remediation reasons. The historical holdout has no recorded prompt version.
-
-**Resume here on 25 December 2026.** The paired run is complete. Keep V2 as the comparison reference. No deployment or rollback was performed. Before another cloud run, review the V3 reference instructions and test allowed document keys and empty lists offline. Preserve both original prompts and the rubric. Compare any new candidate against V2 on fresh synthetic cases in free-tier Colab only. Never send real findings or reviewed corrections.
 
 ### Paired run saved 24 December 2026
 

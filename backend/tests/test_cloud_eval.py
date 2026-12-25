@@ -47,9 +47,7 @@ def test_synthetic_contract():
 
 def test_reference_diagnostics():
     samples = [{}, {"references": "HDR"}, {"references": ["OTHER"]}]
-    result = runner["benchmark"](
-        lambda _: {str(i + 1): samples[i % 3] for i in range(12)}
-    )
+    result = runner["benchmark"](lambda _: {str(i + 1): samples[i % 3] for i in range(12)})
     missing, malformed, unknown = list(result["diagnostics"].values())[:3]
     assert not missing["references_present"]
     assert malformed["references_present"] and not malformed["references_valid"]
@@ -81,3 +79,43 @@ def test_paired_notebook():
     assert old["dataset"] == new["dataset"] == "paired-v1"
     assert list(old["checks"]) == [f"P{i:02}" for i in range(1, 9)]
     assert "description" not in json.dumps([old, new])
+
+
+def test_fresh_reference_contract():
+    def load(name):
+        notebook = json.loads((ROOT / "cloud" / name).read_text())
+        scope = {"__name__": "offline"}
+        exec("".join(notebook["cells"][1]["source"]), scope)
+        return scope
+
+    old, fresh = load("paired_eval.ipynb"), load("paired_v4.ipynb")
+    assert fresh["V2"] == old["V2"]
+    assert fresh["STAGES"]["remediation"] != old["STAGES"]["remediation"]
+    cases = fresh["FIXTURES"]["cases"]
+    assert list(cases) == [f"Q{i:02}" for i in range(1, 9)]
+    prior = {c["evidence"]["description"] for c in old["FIXTURES"]["cases"].values()}
+    mapping = {"Cache": ["CACHE"], "Header": ["HDR"], "Logging": ["LOG"], "Unclassified": []}
+    answers = {}
+    for i, case in enumerate(cases.values(), 1):
+        evidence = case["evidence"]
+        assert evidence["description"] not in prior
+        answers[str(i)] = dict(step=case["keyword"], references=mapping[evidence["title"]])
+    calls = []
+
+    def mock(prompt):
+        calls.append(prompt)
+        return answers
+
+    baseline, candidate = fresh["compare"](mock)
+    assert len(calls) == 5
+    assert calls[3].split("\n", 1)[1] == calls[4].split("\n", 1)[1]
+    assert [r["prompt_version"] for r in (baseline, candidate)] == ["v2", "v4"]
+    for report in (baseline, candidate):
+        assert report["dataset"] == "paired-v2"
+        assert all(row["remediation"] for row in report["checks"].values())
+    for i, bad in enumerate(
+        [[], ["LOG"], ["HDR"], ["HDR", "HDR"], ["OTHER"], "LOG", ["[]"], ['["HDR"]']], 1
+    ):
+        answers[str(i)]["references"] = bad
+    failed = fresh["benchmark"](mock)
+    assert not any(row["remediation"] for row in failed["checks"].values())

@@ -44,3 +44,11 @@ test("paired reports require eight cases and matched versions",()=>{
   delete data.checks.P08;
   assert.throws(()=>read({...data,prompt_version:"v3"}));
 });
+
+test("fresh comparison rejects mixed cohorts and prompts",()=>{
+  const data={...base,dataset:"paired-v2",rubric_version:"v1",
+    checks:Object.fromEntries(Array.from({length:8},(_,i)=>["Q0"+(i+1),row]))};
+  for(const prompt_version of ["v2","v4"]) assert.equal(read({...data,prompt_version}).passed,24);
+  assert.throws(()=>read({...data,prompt_version:"v3"}));
+  assert.throws(()=>read({...data,dataset:"paired-v1",prompt_version:"v2"}));
+});

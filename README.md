@@ -1,6 +1,6 @@
 # CyberSentinel
 
-**Phase 10** - [Start here](HANDOVER.md). All 24 synthetic cases scored.
+**Phase 10** - [Start here](HANDOVER.md). Next up is the hosted V2 versus V4 comparison on Q01 through Q08.
 
 
 AI-powered website security intelligence, authorized vulnerability assessment, remediation, and responsible-disclosure platform.
