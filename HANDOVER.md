@@ -2,14 +2,16 @@
 
 ## Start here | Phase 10 | 25 December 2026
 
-**Next action: run the fresh V2 versus V4 comparison once.** The V4 candidate has passed offline contract tests only. V2 is the reference. Nothing was deployed. The previous checkpoint is 884f3fc. Do not repeat the holdout or paired-v1.
+**Resume here.** The paired-v2 run is complete. Do not rerun it. Verify the deployed Agent Evaluation file picker using the two reports below. Check that switching from V2 to V4 clears the Q07 warning. The local parser and React renderer passed. No deployed instance was verified and no prompt was promoted.
 
-1. On an up-to-date main checkout, confirm cloud/paired_v4.ipynb is present. Open [paired_v4.ipynb in hosted Colab](https://colab.research.google.com/github/Manav1303/CyberSentinel_final/blob/main/cloud/paired_v4.ipynb) or upload that notebook from the checkout. Check the heading says paired-v2 and Q01 through Q08.
-2. Use a hosted CPU and your own verified free-tier project. Store the key only in Colab Secrets as CYBERSENTINEL_FREE_KEY. Grant access only to the reviewed notebook. Run the code cell and enter FREE once for five requests. Use synthetic cases only. Never upload real findings or reviewed corrections.
-3. Save paired-v2-v2.json and paired-v2-v4.json from the Colab Files panel before ending the session. Import each in Agent Evaluation. Confirm dataset paired-v2, rubric v1, prompts v2 and v4 respectively, and identical analysis, validation and risk checks for all eight IDs.
-4. Record both remediation scores out of eight, changed IDs and diagnostic flags here. Check Q02 and Q07 for empty references. If execution stops, record the error and last completed step before retrying. Do not infer a score from a partial run. Verify the deployed dashboard separately.
+| Report | Analysis | Validation | Risk | Remediation | Total |
+| --- | --- | --- | --- | --- | --- |
+| [V2](cloud/paired-v2-v2.json) | 8/8 | 8/8 | 8/8 | 7/8 | 31/32 |
+| [V4](cloud/paired-v2-v4.json) | 8/8 | 8/8 | 8/8 | 8/8 | 32/32 |
 
-Offline verification passed 12 Python and 8 frontend tests, Ruff and TypeScript. V4 changes reference wording, including how to return an empty list. The dashboard distinguishes the two datasets. No live V4 score exists yet.
+Gemini 3.1 Flash-Lite, rubric v1, cases Q01 through Q08, notebook at 3e2e8e0. Q07 alone changed. V2 failed references_match on that unclassified case. V4 returned the expected empty list. Both passed Q02. No other diagnostic flags failed. Keep V2 as the reference and test V4 on an independent synthetic set before considering promotion. One changed case does not establish general improvement.
+
+Colab initially timed out retrieving the secret before any model call. After access was granted the three shared stages and V2 completed. V4 timed out reading the response. The same hosted session recovered V2 and replayed the three shared outputs, checking exact prompt equality before retrying only the failed V4 request. Both reports were transcribed from cloud output and verified against the original SHA-256 digests using Python json.dumps(report, sort_keys=True). Keep secrets out of Git and use hosted free-tier synthetic evaluation only.
 
 ## Previous results | 24 December 2026
 

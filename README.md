@@ -1,6 +1,6 @@
 # CyberSentinel
 
-**Phase 10** - [Start here](HANDOVER.md). Next up is the hosted V2 versus V4 comparison on Q01 through Q08.
+**Phase 10** - [Start here](HANDOVER.md). V2 and V4 scored 31/32 and 32/32 on paired-v2. Verify the deployed dashboard next.
 
 
 AI-powered website security intelligence, authorized vulnerability assessment, remediation, and responsible-disclosure platform.
