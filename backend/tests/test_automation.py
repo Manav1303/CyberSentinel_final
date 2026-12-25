@@ -1,3 +1,4 @@
+import re
 from collections.abc import Generator
 from datetime import UTC, datetime
 from pathlib import Path
@@ -201,3 +202,54 @@ def test_disclosure_blocks_unapproved_send(
     sent = client.post(f"/api/v1/disclosures/{disc_id}/send")
     assert sent.status_code == 200
     assert sent.json()["status"] == "sent"
+
+
+def test_complete_pdf_export(client: TestClient, db_session: Session) -> None:
+    target, first = _seed_target_and_finding(db_session)
+    findings = [first]
+    for i in range(1, 30):
+        finding = Finding(
+            target_id=target.id, scan_job_id=first.scan_job_id,
+            scanner_name="fixture", rule_id=str(i), severity=FindingSeverity.LOW,
+            title=f"Caf\u00e9 \u2013 Z\u00fcrich ({i})", description="Private fixture detail",
+            confidence="medium", location="https://example.test/" + "W" * 250 + f"/end-{i:02}",
+        )
+        db_session.add(finding)
+        findings.append(finding)
+    db_session.commit()
+    response = client.post("/api/v1/reports", json={
+        "target_id": target.id, "report_type": "executive",
+    })
+    assert response.status_code == 201
+    download = client.get(f"/api/v1/reports/{response.json()['id']}/download")
+    pages = re.findall(rb"\nstream\n(.*?)\nendstream", download.content, re.S)
+    assert len(pages) > 1
+    texts = [
+        "\n".join(bytes.fromhex(token.decode()).decode("cp1252")
+                  for token in re.findall(rb"<([A-F0-9]+)> Tj", page))
+        for page in pages
+    ]
+    for number, text in enumerate(texts, 1):
+        assert f"Page {number}" in text
+    combined = "".join(texts)
+    assert "Total Findings: 30" in combined
+    assert "Caf\u00e9 \u2013 Z\u00fcrich (29)" in combined
+    assert "Private fixture detail" not in combined
+    assert "Limitations:" in texts[-1]
+    for finding in findings:
+        page, = [text for text in texts if finding.id in text]
+        assert combined.count(finding.id) == 1
+        assert finding.location in "".join(page.split())
+        assert "Confidence: medium" in page
+
+
+def test_oversized_pdf_record_and_unicode_fallback() -> None:
+    pdf = report_service.build_simple_pdf("Report", ["W" * 8500, "\u6771"])
+    assert b"/Count 3" in pdf
+    assert b"/ActualText <FEFF6771>" in pdf
+    assert b"[U+6771]".hex().upper().encode() in pdf
+    chunks = re.findall(rb"<([A-F0-9]+)> Tj", pdf)
+    assert all(len(chunk) <= 170 for chunk in chunks)
+    assert sum(bytes.fromhex(c.decode()).count(b"W") for c in chunks) == 8500
+    for index, offset in enumerate(re.findall(rb"(\d{10}) 00000 n", pdf), 1):
+        assert pdf[int(offset):].startswith(f"{index} 0 obj".encode())

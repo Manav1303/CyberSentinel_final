@@ -2,7 +2,7 @@
 
 ## Start here | Product verification | 25 December 2026
 
-**Resume here.** Main only. Start with the 30-finding PDF regression in the [product audit](docs/PRODUCT_AUDIT.md). No PDF fix yet. Verify the local services before the dashboard walkthrough. Keep V2 and pause prompt experiments.
+**Resume here.** Main only. PDF pagination and 30-finding regression passed. Inspect the rendered PDF next, then follow the [product audit](docs/PRODUCT_AUDIT.md) step 2. Unsupported glyphs display as Unicode codes with embedded ActualText. Verify the local services before the dashboard walkthrough. Keep V2 and pause prompt experiments.
 
 ## Previous evaluation checkpoint
 

@@ -9,41 +9,72 @@ from app.models.entities import Finding, Report, Target
 REPORTS_DIR = Path(__file__).resolve().parents[3] / ".reports"
 
 
-def _pdf_escape(text: str) -> str:
-    return text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+def _wrap(text: str, width: int = 85) -> list[tuple[str, bytes]]:
+    # Courier at 10 points uses six points per character. Keep the original
+    # Unicode alongside printable fallbacks for readers supporting ActualText.
+    rows = []
+    for line in text.expandtabs(4).splitlines() or [""]:
+        start = 0
+        visible = bytearray()
+        for i, char in enumerate(line):
+            try:
+                data = char.encode("cp1252") if char.isprintable() else b""
+            except UnicodeEncodeError:
+                data = b""
+            data = data or f"[U+{ord(char):04X}]".encode()
+            if len(visible) + len(data) > width:
+                rows.append((line[start:i], bytes(visible)))
+                start = i
+                visible.clear()
+            visible.extend(data)
+        rows.append((line[start:], bytes(visible)))
+    return rows
+
+
+def _draw(row: tuple[str, bytes], y: int, size: int = 10) -> str:
+    original, visible = row
+    command = f"BT /F1 {size} Tf 50 {y} Td <{visible.hex().upper()}> Tj ET"
+    if original != visible.decode("cp1252"):
+        actual = original.encode("utf-16-be").hex()
+        return f"/Span << /ActualText <FEFF{actual}> >> BDC\n{command}\nEMC"
+    return command
 
 
 def build_simple_pdf(title: str, lines: list[str]) -> bytes:
-    """Build a valid minimal single-page PDF-1.4 document with zero external dependencies."""
-    content_lines = ["BT", "/F1 14 Tf", "50 760 Td", f"({_pdf_escape(title[:90])}) Tj"]
-    content_lines.extend(["/F1 10 Tf", "0 -22 Td"])
-    for line in lines[:52]:
-        safe = _pdf_escape(line[:96])
-        content_lines.append(f"({safe}) Tj")
-        content_lines.append("0 -13 Td")
-    content_lines.append("ET")
-    stream_data = "\n".join(content_lines).encode("latin-1", errors="replace")
+    """Keep each record together unless it exceeds a full page."""
+    pages: list[list[tuple[str, bytes]]] = [[]]
+    heading, *overflow = _wrap(title, 65)
+    for rows in [overflow, *map(_wrap, lines)]:
+        if len(pages[-1]) + len(rows) > 49 and pages[-1]:
+            pages.append([])
+        for row in rows:
+            if len(pages[-1]) == 49:
+                pages.append([])
+            pages[-1].append(row)
 
+    kids = " ".join(f"{4 + i * 2} 0 R" for i in range(len(pages)))
     objects = [
-        b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
-        b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
-        (
-            b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
-            b"/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n"
-        ),
-        b"4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n",
-        (
-            f"5 0 obj\n<< /Length {len(stream_data)} >>\nstream\n".encode("ascii")
-            + stream_data
-            + b"\nendstream\nendobj\n"
-        ),
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        f"<< /Type /Pages /Kids [{kids}] /Count {len(pages)} >>".encode(),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>",
     ]
+    for number, page in enumerate(pages, 1):
+        commands = [_draw(heading, 748, 13)]
+        commands.extend(_draw(row, 716 - i * 13) for i, row in enumerate(page))
+        commands.append(_draw(_wrap(f"Page {number} of {len(pages)}")[0], 42))
+        stream = "\n".join(commands).encode("ascii")
+        objects.append((
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+            "/Resources << /Font << /F1 3 0 R >> >> "
+            f"/Contents {len(objects) + 2} 0 R >>"
+        ).encode())
+        objects.append(f"<< /Length {len(stream)} >>\nstream\n".encode() + stream + b"\nendstream")
 
     buffer = bytearray(b"%PDF-1.4\n")
     offsets = [0]
-    for obj in objects:
+    for number, obj in enumerate(objects, 1):
         offsets.append(len(buffer))
-        buffer.extend(obj)
+        buffer.extend(f"{number} 0 obj\n".encode() + obj + b"\nendobj\n")
 
     xref_pos = len(buffer)
     buffer.extend(f"xref\n0 {len(objects) + 1}\n".encode("ascii"))
@@ -93,16 +124,18 @@ def generate_target_report(
     if not findings:
         lines.append("- No findings recorded.")
     else:
-        for f in findings[:25]:
+        for f in findings:
             cwe = f.cwe_id or "unknown"
             lines.append(
-                f"- [{f.severity.value.upper()}] {f.title} ({cwe}) @ {f.location}"
+                f"[{f.severity.value.upper()}] {f.title} ({cwe})\n"
+                f"ID: {f.id}\nLocation: {f.location}\n"
+                f"Source: {f.scanner_name} | Rule: {f.rule_id} | Confidence: {f.confidence}\n\n"
             )
     lines.extend(
         [
             "",
-            "Limitations:",
-            "- Evidence reflects only authorized assessments within approved scope.",
+            "Limitations:\n"
+            "- Evidence reflects only authorized assessments within approved scope.\n"
             "- AI analysis is advisory and does not authorize scanning or prove prod fixes.",
         ]
     )
