@@ -119,3 +119,44 @@ def test_fresh_reference_contract():
         answers[str(i)]["references"] = bad
     failed = fresh["benchmark"](mock)
     assert not any(row["remediation"] for row in failed["checks"].values())
+
+
+def test_independent_cohort():
+    def load(name):
+        doc = json.loads((ROOT / "cloud" / name).read_text())
+        scope = {"__name__": "offline"}
+        exec("".join(doc["cells"][1]["source"]), scope)
+        return scope
+
+    new = load("independent_v4.ipynb")
+    old = load("paired_v4.ipynb")
+    assert new["STAGES"] == old["STAGES"] and new["V2"] == old["V2"]
+    cases = new["FIXTURES"]["cases"]
+    assert list(cases) == [f"R{i:02}" for i in range(1, 17)]
+    prior = {
+        c["evidence"]["description"]
+        for scope in [old, load("paired_eval.ipynb"), runner]
+        for c in scope["FIXTURES"]["cases"].values()
+    }
+    descriptions = {c["evidence"]["description"] for c in cases.values()}
+    assert len(descriptions) == 16 and descriptions.isdisjoint(prior)
+    calls = []
+
+    def mock(prompt):
+        calls.append(prompt)
+        return {
+            str(i): dict(
+                observed_facts=[c["evidence"]["description"]],
+                priority=c["priority"],
+                sufficient=c["sufficient"],
+                step=c["keyword"],
+                references=c["refs"],
+            )
+            for i, c in enumerate(cases.values(), 1)
+        }
+
+    reports = new["compare"](mock)
+    assert len(calls) == 5 and calls[3].split("\n", 1)[1] == calls[4].split("\n", 1)[1]
+    for r in reports:
+        assert r["dataset"] == "independent-v1"
+        assert all(all(row.values()) for row in r["checks"].values())

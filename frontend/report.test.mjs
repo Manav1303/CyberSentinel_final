@@ -65,3 +65,25 @@ test("saved paired-v2 reports isolate the Q07 change",()=>{
     assert.deepEqual(candidate.checks[id],{...previous.checks[id], remediation:true});
   }
 });
+
+test("independent reports require all 16 R cases and the correct prompt",()=>{
+  const data={...base,dataset:"independent-v1",rubric_version:"v1",prompt_version:"v4",
+    checks:Object.fromEntries(Array.from({length:16},(_,i)=>["R"+String(i+1).padStart(2,"0"),row]))};
+  assert.equal(read(data).passed,48);
+  assert.throws(()=>read({...data,prompt_version:"v3"}));
+  assert.throws(()=>read({...data,dataset:"paired-v2"}));
+  delete data.checks.R16;
+  assert.throws(()=>read(data));
+});
+
+test("independent cloud results preserve the V4 regression",()=>{
+  const load = v => parseReport(readFileSync(new URL("../cloud/independent-v1-"+v+".json",import.meta.url),"utf8"));
+  const a=load("v2"), b=load("v4");
+  assert.deepEqual([a.passed,b.passed],[62,58]);
+  for (const [report,misses] of [[a,["R07","R12"]],[b,["R04","R05","R08","R10","R13","R15"]]]) {
+    assert.deepEqual(report.reviews,misses.map(id=>id+" — Reference mismatch"));
+    for(const id of report.ids) assert.deepEqual(report.checks[id],{
+      analysis:true, validation:true, risk:true, remediation:!misses.includes(id)
+    });
+  }
+});

@@ -1,6 +1,6 @@
 # CyberSentinel
 
-**Phase 10** - [Start here](HANDOVER.md). V2 and V4 scored 31/32 and 32/32 on paired-v2. Local dashboard import verified. See the handoff for the next independent evaluation.
+**Phase 10** - [Start here](HANDOVER.md). Independent evaluation complete. V2 scored 62/64 and V4 scored 58/64. Keep V2 as the reference.
 
 
 AI-powered website security intelligence, authorized vulnerability assessment, remediation, and responsible-disclosure platform.

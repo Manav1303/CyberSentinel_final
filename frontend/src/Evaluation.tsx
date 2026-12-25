@@ -15,10 +15,10 @@ export function Evaluation() {
   return <section className="space-y-5">
     <p className="text-xs uppercase tracking-wider text-sky-300">Gemini 3.1 Flash-Lite · Synthetic evaluation</p>
     <h2 className="text-xl font-semibold">Agent performance</h2>
-    <p className="text-sm text-zinc-400">Import a baseline, paired or holdout JSON file from the hosted Colab run. Scores stay in this tab. These checks measure expected output matches, not overall accuracy.</p>
+    <p className="text-sm text-zinc-400">Import a baseline, paired, independent or holdout JSON file from the hosted Colab run. Scores stay in this tab. These checks measure expected output matches, not overall accuracy.</p>
     <input type="file" aria-label="Import evaluation scores" accept=".json" className="max-w-full text-sm file:mr-3 file:rounded-lg file:bg-rose-600 file:px-4 file:py-2 file:text-white"
       onChange={e=>{const f=e.target.files?.[0]; if(f) void load(f); e.target.value="";}}/>
-    {error && <p role="alert" className="text-rose-300">Invalid report. Select a valid baseline, paired or holdout score file.</p>}
+    {error && <p role="alert" className="text-rose-300">Invalid report. Select a valid baseline, paired, independent or holdout score file.</p>}
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {stages.map(stage=><div key={stage} className="rounded-xl border border-zinc-800 bg-[#1a1b20] p-5">
         <h3 className="capitalize text-zinc-400">{stage}</h3>

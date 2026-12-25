@@ -2,9 +2,20 @@
 
 ## Start here | Phase 10 | 25 December 2026
 
-**Resume here.** Keep V2 as the reference. Prepare an independent synthetic evaluation of V4 before promotion. Use hosted Colab only for model calls. Work on main only. Do not rerun paired-v2.
+**Resume here.** Stay on main. Keep V2 as the reference. Do not promote V4 or repeat the completed datasets. Next, test the distinction between named topics with insufficient evidence and unclassified cases. Keep reference selection independent of evidence sufficiency. Preserve the original prompts and rubric. Use new synthetic cases and hosted free-tier Colab only for future model calls.
 
-Local browser verification passed twice on the Vite frontend. Importing V2 showed 31/32 and a Q07 reference mismatch. Switching to V4 showed 32/32 and removed the warning. The API was unreachable. The dashboard now withholds the grade during loading or failed refresh. Saved report imports still work offline. Nine frontend report tests and TypeScript passed. The connected backend and a hosted dashboard still need separate verification.
+### Independent comparison completed 25 December 2026
+
+[Notebook](cloud/independent_v4.ipynb) used Gemini 3.1 Flash-Lite, rubric v1 and 16 new cases. Five requests shared analysis, validation and risk, each 16/16. The case set was new, with the same project rubric and evaluator. This single run cannot establish general accuracy.
+
+| Report | Total | Remediation | Reference mismatches |
+| --- | --- | --- | --- |
+| [V2](cloud/independent-v1-v2.json) | 62/64 | 14/16 | R07, R12 |
+| [V4](cloud/independent-v1-v4.json) | 58/64 | 10/16 | R04, R05, R08, R10, R13, R15 |
+
+V4 corrected two unclassified cases and regressed on all six insufficient cases with named topics. Only references_match failed. Exact returned keys were not retained. Both score reports were transcribed and verified against Colab SHA-256 digests of sorted JSON. Local dashboard imports matched both totals and all IDs. All 11 read endpoints responded 200, Redis returned PONG and PostgreSQL matched migration head 0006. The production frontend build, typecheck, 11 report tests and 30 focused backend tests passed. Backend tests emitted two dependency deprecation warnings. External deployment remains unverified.
+
+### Earlier paired-v2 comparison
 
 | Report | Analysis | Validation | Risk | Remediation | Total |
 | --- | --- | --- | --- | --- | --- |

@@ -16,7 +16,8 @@ export type Report = {
 
 export function parseReport(text: string): Report {
   const data = JSON.parse(text);
-  const fresh = data?.dataset === "paired-v2";
+  const independent = data?.dataset === "independent-v1";
+  const fresh = independent || data?.dataset === "paired-v2";
   const paired = fresh || data?.dataset === "paired-v1";
   if (paired && (!["v2", fresh ? "v4" : "v3"].includes(data.prompt_version) || data.rubric_version !== "v1")) throw Error();
   const held = data?.dataset === "holdout-v1";
@@ -25,7 +26,8 @@ export function parseReport(text: string): Report {
       (data.timestamp !== undefined && (typeof data.timestamp !== "string" ||
           !Number.isFinite(Date.parse(data.timestamp)))) ||
       !data.checks || typeof data.checks !== "object" || Array.isArray(data.checks)) throw Error();
-  const expected = held ? holdout : paired ? Array.from({length:8}, (_,i) => (fresh ? "Q0" : "P0") + (i+1)) : cases;
+  const expected = independent ? Array.from({length:16}, (_,i) => "R" + String(i+1).padStart(2,"0")) :
+    held ? holdout : paired ? Array.from({length:8}, (_,i) => (fresh ? "Q0" : "P0") + (i+1)) : cases;
   const ids = expected.filter(id => Object.hasOwn(data.checks, id));
   const missing = expected.filter(id => !ids.includes(id));
   if (!ids.length || ids.length !== Object.keys(data.checks).length ||
