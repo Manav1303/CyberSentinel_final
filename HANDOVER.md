@@ -1,8 +1,10 @@
 # CyberSentinel handoff
 
-## Start here | Phase 10 | 25 December 2026
+## Start here | Product verification | 25 December 2026
 
-**Resume here.** Main only. Keep V2. Do not promote V6. Next test deterministic reference assignment from the trusted title mapping separately from generated prose. Preserve the original raw rubric and report any assisted scores separately. Require explicit developer review for unclassified evidence. Do not repeat completed sets.
+**Resume here.** Main only. Start with the 30-finding PDF regression in the [product audit](docs/PRODUCT_AUDIT.md). No PDF fix yet. Verify the local services before the dashboard walkthrough. Keep V2 and pause prompt experiments.
+
+## Previous evaluation checkpoint
 
 [Independent V6 comparison](cloud/independent_v6.ipynb) on T01 through T16 used five hosted requests. All 48 shared checks passed. [V2](cloud/independent-v3-v2.json) passed 14/16 remediation checks with reference mismatches on T03 and T08. [V6](cloud/independent-v3-v6.json) passed 0/16. The cached responses used title strings instead of the required keys for all 12 named cases. The four unclassified cases returned empty lists but lacked the review keyword. T03 requested evidence without explicitly asking for review. These are rubric results only. Both transcribed reports matched Colab checksums. No human quality score was inferred.
 

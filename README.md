@@ -1,6 +1,6 @@
 # CyberSentinel
 
-**Phase 10** - [Start here](HANDOVER.md). V2 scored 62/64 and V6 scored 48/64 on independent-v3. Keep V2 as the reference.
+**Current priority** - [Complete PDF reporting and verify the single-user workflow](docs/PRODUCT_AUDIT.md). [Handoff](HANDOVER.md)
 
 
 AI-powered website security intelligence, authorized vulnerability assessment, remediation, and responsible-disclosure platform.
