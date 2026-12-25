@@ -362,3 +362,35 @@ def test_shared_mode_requires_accounts(client: TestClient, monkeypatch) -> None:
     monkeypatch.setattr(get_settings(), "app_env", "production")
     monkeypatch.setattr(get_settings(), "access_accounts", [])
     assert client.get("/api/v1/findings").status_code == 403
+
+
+def test_local_docker_access_is_opt_in(monkeypatch) -> None:
+    from fastapi import HTTPException, Request
+
+    from app.core.access import require_access
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "access_accounts", [])
+    monkeypatch.setattr(settings, "app_env", "development")
+    monkeypatch.setattr(settings, "local_docker_dashboard", False)
+    route = next(r for r in app.routes if r.path == "/api/v1/findings")
+    request = Request(
+        {
+            "type": "http",
+            "method": "GET",
+            "route": route,
+            "path": route.path,
+            "client": ("172.18.0.1", 55555),
+            "server": ("localhost", 8000),
+            "headers": [(b"host", b"localhost:8000"), (b"origin", b"http://127.0.0.1:5173")],
+        }
+    )
+    with pytest.raises(HTTPException):
+        require_access(request)
+    monkeypatch.setattr(settings, "local_docker_dashboard", True)
+    require_access(request)
+    assert request.state.actor == "local-owner"
+    monkeypatch.setattr(settings, "app_env", "production")
+    with pytest.raises(HTTPException):
+        require_access(request)

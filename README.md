@@ -4,7 +4,7 @@
 
 ### Review access
 
-Single-user development without accounts requires a loopback client. Keep this mode isolated from proxies. For Docker bridge clients or shared use, configure ACCESS_ACCOUNTS on the backend as a JSON array of objects with name, role and digest. Each digest is the lowercase SHA-256 hex of a unique high-entropy bearer token. Keep tokens private. Use HTTPS for remote connections. Set APP_ENV to production outside development. Missing accounts then block application data.
+Single-user development without accounts requires a loopback client. Keep this mode isolated from proxies. For a single-user Docker Desktop dashboard, set LOCAL_DOCKER_DASHBOARD=true and ACCESS_ACCOUNTS=[] in the private .env only. Keep port 8000 bound to 127.0.0.1. Local users and trusted bridge clients may have owner access. Disable this setting on shared machines. For shared use, configure ACCESS_ACCOUNTS on the backend as a JSON array of objects with name, role and digest. Each digest is the lowercase SHA-256 hex of a unique high-entropy bearer token. Keep tokens private. Use HTTPS for remote connections. Set APP_ENV to production outside development. Missing accounts then block application data.
 
 The reviewer role can read dashboard records and reports and update finding status with a reason. The admin role has full API access including raw evidence. Roles span all targets. This is not tenant isolation or OIDC. The dashboard offers token entry when disconnected and keeps the token in memory until reload. Clear session before switching accounts.
 

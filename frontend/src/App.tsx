@@ -5,6 +5,7 @@ import {
   ApiError,
   downloadReport,
   setAccessToken,
+  hasAccessToken,
   AgentRunItem,
   AttackFamilyItem,
   AuditLogItem,
@@ -593,9 +594,11 @@ export default function App() {
             >
               {loading ? "Syncing..." : "Refresh"}
             </button>
-            <button className="text-xs text-zinc-300" onClick={() => window.location.reload()}>
-              Clear session
-            </button>
+            {hasAccessToken() && (
+              <button className="text-xs text-zinc-300" onClick={() => window.location.reload()}>
+                Clear session
+              </button>
+            )}
           </div>
         </header>
 

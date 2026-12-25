@@ -44,6 +44,7 @@ services:
         condition: service_healthy
     environment:
       APP_ENV: ${APP_ENV:-development}
+      LOCAL_DOCKER_DASHBOARD: ${LOCAL_DOCKER_DASHBOARD:-false}
       ACCESS_ACCOUNTS: ${ACCESS_ACCOUNTS:-[]}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-cybersentinel}:${POSTGRES_PASSWORD:-change-me-local-only}@postgres:5432/${POSTGRES_DB:-cybersentinel}

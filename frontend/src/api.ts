@@ -180,6 +180,8 @@ export interface AttackFamilyItem {
 
 let accessToken = "";
 
+export function hasAccessToken() { return Boolean(accessToken); }
+
 export function setAccessToken(token: string) {
   accessToken = token.trim();
 }

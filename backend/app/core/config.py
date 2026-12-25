@@ -17,6 +17,7 @@ class AccessAccount(BaseModel):
 class Settings(BaseSettings):
     """Centralized backend configuration loaded from environment variables."""
 
+    local_docker_dashboard: bool = False
     access_accounts: list[AccessAccount] = Field(default_factory=list)
     app_name: str = "CyberSentinel API"
     app_version: str = "0.1.0"
