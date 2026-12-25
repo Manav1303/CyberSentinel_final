@@ -196,6 +196,14 @@ export async function downloadReport(id: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
 
+export class ApiError extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
 export async function apiRequest<T>(
   path: string,
   init?: RequestInit,
@@ -217,7 +225,7 @@ export async function apiRequest<T>(
     } catch {
       // Keep generic HTTP status message
     }
-    throw new Error(detail);
+    throw new ApiError(response.status, detail);
   }
   if (response.status === 204) {
     return undefined as T;

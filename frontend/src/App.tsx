@@ -1,6 +1,8 @@
+import { accessFailure, connectionLabel, type AccessState } from "./connection";
 import { Evaluation } from "./Evaluation";
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ApiError,
   downloadReport,
   setAccessToken,
   AgentRunItem,
@@ -226,13 +228,28 @@ export default function App() {
   // Path B: Written Permission Draft state
   const [permissionDraft, setPermissionDraft] = useState<PermissionRequestDraft | null>(null);
 
-  const loadAll = useCallback(async () => {
+  const [access, setAccess] = useState<AccessState>("checking");
+  const [databaseDown, setDatabaseDown] = useState(false);
+  const requestId = useRef(0);
+  const loadAll = useCallback(async (submitted = false) => {
+    const current = ++requestId.current;
+    let checked = false;
+    setDatabaseDown(false);
+    setHealth(null);
     setLoading(true);
     setError(null);
     try {
       const h = await apiRequest<HealthResponse>("/api/v1/health");
-      const [t, sc, sj, f, rep, disc, logs, runs, auths, cat] = await Promise.all([
-        apiRequest<TargetItem[]>("/api/v1/targets"),
+      if (current !== requestId.current) return;
+      checked = true;
+      setHealth(h);
+      if (h.status !== "ok" || h.database !== "connected") {
+        setDatabaseDown(h.database !== "connected");
+        throw new Error("Service health check failed.");
+      }
+      const t = await apiRequest<TargetItem[]>("/api/v1/targets");
+      if (current !== requestId.current) return;
+      const [sc, sj, f, rep, disc, logs, runs, auths, cat] = await Promise.all([
         apiRequest<ScannerInfo[]>("/api/v1/scanners"),
         apiRequest<ScanJobItem[]>("/api/v1/scans"),
         apiRequest<FindingItem[]>("/api/v1/findings"),
@@ -243,7 +260,8 @@ export default function App() {
         apiRequest<AuthorizationItem[]>("/api/v1/authorizations"),
         apiRequest<AttackFamilyItem[]>("/api/v1/catalog/tests"),
       ]);
-      setHealth(h);
+      if (current !== requestId.current) return;
+      setAccess("ready");
       setTargets(t);
       setScanners(sc);
       setScans(sj);
@@ -255,10 +273,18 @@ export default function App() {
       setAuthorizations(auths);
       setCatalog(cat);
     } catch (err) {
-      setHealth(null);
-      setError(err instanceof Error ? err.message : "Failed to load data from backend.");
+      if (current !== requestId.current) return;
+      const status = err instanceof ApiError ? err.status : undefined;
+      if (!checked) setDatabaseDown(status === 503);
+      const state = accessFailure(status, submitted);
+      setAccess(state);
+      setNotice(null);
+      if (status === 401) setAccessToken("");
+      if (state === "failed" || state === "denied") {
+        setError(err instanceof Error ? err.message : "Failed to load dashboard data.");
+      }
     } finally {
-      setLoading(false);
+      if (current === requestId.current) setLoading(false);
     }
   }, []);
 
@@ -481,6 +507,8 @@ export default function App() {
     { id: "audit", label: "Audit & Agents", count: auditLogs.length },
   ];
 
+  const ready = access === "ready";
+  const signIn = access === "signed-out" || access === "invalid";
   const isHealthy = health?.status === "ok" && health?.database === "connected";
   const pageTitle = navItems.find((n) => n.id === tab)?.label ?? "Dashboard";
 
@@ -513,7 +541,7 @@ export default function App() {
                 }`}
               >
                 <span>{item.label}</span>
-                {typeof item.count === "number" && (
+                {ready && typeof item.count === "number" && (
                   <span
                     className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${
                       active ? "bg-zinc-700 text-zinc-100" : "bg-[#23252b] text-zinc-400"
@@ -545,17 +573,17 @@ export default function App() {
           <div className="flex items-center gap-3">
             <span
               className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
-                isHealthy
+                loading ? "border-zinc-600 text-zinc-300" : isHealthy
                   ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
                   : "border-red-500/30 bg-red-500/10 text-red-400"
               }`}
             >
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
-                  isHealthy ? "bg-emerald-400" : "bg-red-400"
+                  loading ? "bg-zinc-400" : isHealthy ? "bg-emerald-400" : "bg-red-400"
                 }`}
               />
-              {isHealthy ? "API & DB Online" : "API Degraded"}
+              {connectionLabel(isHealthy, loading, databaseDown)}
             </span>
             <button
               type="button"
@@ -570,19 +598,6 @@ export default function App() {
             </button>
           </div>
         </header>
-
-        {error && !isHealthy && (
-          <form className="flex gap-3 px-6 py-2 text-xs" onSubmit={event => {
-            event.preventDefault();
-            setAccessToken(String(new FormData(event.currentTarget).get("token") ?? ""));
-            event.currentTarget.reset();
-            void loadAll();
-          }}>
-            <input type="password" autoComplete="off" required name="token" aria-label="Access token"
-              placeholder="Access token" className="rounded bg-zinc-800 px-3 py-2" />
-            <button>Connect with token</button>
-          </form>
-        )}
 
         {/* Mobile Nav */}
         <div className="flex gap-1 overflow-x-auto border-b border-[#26282e] bg-[#17181c] px-4 py-2 md:hidden">
@@ -613,18 +628,43 @@ export default function App() {
           )}
 
           <div hidden={tab !== "evaluation"}><Evaluation /></div>
-          {tab === "dashboard" && (loading || !isHealthy) && (
+          {tab !== "evaluation" && signIn && (
+            <form className="mx-auto mt-8 max-w-md rounded-xl border border-zinc-700 bg-[#1a1b20] p-6"
+              onSubmit={event => {
+                event.preventDefault();
+                const token = String(new FormData(event.currentTarget).get("token") ?? "").trim();
+                if (!token || loading) return;
+                setAccessToken(token);
+                event.currentTarget.reset();
+                void loadAll(true);
+              }}>
+              <h2 className="text-lg font-semibold">Sign in to CyberSentinel</h2>
+              <p className="my-3 text-sm text-zinc-400">Use your admin or reviewer token to load live data. Reloading clears your session.</p>
+              <label className="block text-sm">Access token
+                <input type="password" autoComplete="off" required name="token" disabled={loading}
+                  pattern=".*\S.*" placeholder="Paste your access token"
+                  className="mt-2 w-full rounded border border-zinc-600 bg-zinc-900 p-3 focus:border-sky-400" />
+              </label>
+              {access === "invalid" && !loading && <p role="alert" className="mt-2 text-sm text-rose-300">
+                Invalid access token. Check the token and try again.
+              </p>}
+              <button disabled={loading} className="mt-4 w-full rounded bg-rose-600 py-2 font-medium text-white disabled:opacity-60">
+                {loading ? "Connecting..." : "Sign in"}
+              </button>
+            </form>
+          )}
+          {tab !== "evaluation" && !signIn && !ready && (
             <section role="status" className="rounded-xl border border-zinc-800 bg-[#1a1b20] p-6">
               <h2 className="font-semibold text-white">
-                {loading ? "Loading dashboard" : "Security score unavailable"}
+                {loading ? "Loading dashboard" : access === "denied" ? "Access denied" : "Dashboard data unavailable"}
               </h2>
               <p className="mt-2 text-sm text-zinc-400">
-                {loading ? "Checking the API and database connection." :
-                  "The dashboard needs current data. Check the API and database, then select Refresh. You can still import saved reports in Agent Evaluation."}
+                {loading ? "Checking the connection." : "Select Refresh to retry. Agent Evaluation remains available offline."}
               </p>
             </section>
           )}
-          {tab === "dashboard" && !loading && isHealthy && (
+          {ready && <>
+          {tab === "dashboard" && !loading && (
             <div className="grid gap-4 xl:grid-cols-12">
               {/* Center/Left Main Panels */}
               <div className="space-y-4 xl:col-span-8">
@@ -1386,6 +1426,7 @@ export default function App() {
               </DataTable>
             </div>
           )}
+          </>}
         </main>
       </div>
     </div>
