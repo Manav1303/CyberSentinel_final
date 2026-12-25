@@ -1,4 +1,5 @@
 import hashlib
+import os
 from pathlib import Path
 
 from sqlalchemy import func, select
@@ -6,7 +7,8 @@ from sqlalchemy.orm import Session
 
 from app.models.entities import Finding, Report, Target
 
-REPORTS_DIR = Path(__file__).resolve().parents[3] / ".reports"
+REPORTS_DIR = Path(os.getenv("REPORTS_DIR") or Path(__file__).resolve().parents[3] / ".reports")
+LEGACY_REPORTS_DIR = os.getenv("LEGACY_REPORTS_DIR")
 
 
 def _wrap(text: str, width: int = 85) -> list[tuple[str, bytes]]:
@@ -175,7 +177,15 @@ def resolve_report_file_path(report: Report) -> Path:
     filename = report.storage_reference[len(prefix) :]
     if "/" in filename or "\\" in filename or ".." in filename:
         raise ValueError("Invalid report filename.")
-    resolved = (REPORTS_DIR / filename).resolve()
-    if not resolved.is_relative_to(REPORTS_DIR.resolve()) or not resolved.is_file():
-        raise ValueError("Report file not found.")
-    return resolved
+    roots = [REPORTS_DIR]
+    if LEGACY_REPORTS_DIR:
+        roots.append(Path(LEGACY_REPORTS_DIR))
+    for root in roots:
+        candidate = root / filename
+        resolved = candidate.resolve()
+        if candidate.is_symlink() or resolved.parent != root.resolve() or not resolved.is_file():
+            continue
+        with resolved.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() == report.sha256_hash:
+                return resolved
+    raise ValueError("Report file missing or checksum mismatch.")

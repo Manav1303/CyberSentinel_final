@@ -61,15 +61,25 @@ jobs:
           '
           docker compose up -d --no-deps frontend
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:5173/ | grep -F 'id="root"'
-      - name: Test dashboard against local Compose services
+      - name: Start dashboard with local API
+        working-directory: .
         env:
           LOCAL_DOCKER_DASHBOARD: "true"
           VITE_API_BASE_URL: http://127.0.0.1:8000
         run: |
-          docker compose up --build --wait postgres redis backend frontend
+          docker compose up --build --force-recreate --wait --wait-timeout 180 postgres redis backend frontend
+          curl -fsS http://127.0.0.1:8000/api/v1/health
+          curl -fsS http://127.0.0.1:8000/api/v1/targets -o /dev/null
+      - name: Install browser test dependencies
+        run: |
           npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test@1.56.1
           npx playwright install --with-deps chromium
-          npx playwright test e2e/smoke.spec.ts --repeat-each=2
+      - name: Test dashboard twice
+        run: npx playwright test e2e/smoke.spec.ts --repeat-each=2 --workers=1 --reporter=list
+      - name: Show container status after a failure
+        if: failure()
+        working-directory: .
+        run: docker compose ps -a
       - name: Rehearse database restore in a disposable CI database
         working-directory: .
         run: |

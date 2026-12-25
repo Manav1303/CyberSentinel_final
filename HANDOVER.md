@@ -2,7 +2,7 @@
 
 ## Start here | Product verification | 25 December 2026
 
-**Resume here.** Main only. [Component plan and verification](docs/COMPONENT_PLAN.md) steps 1-4 implemented. Next run docker compose up -d --build --no-deps backend frontend. Confirm the Prometheus target recovers from 403. Twice check target selection, review history and report downloads with isolated fixtures. Confirm GitHub main and CI. Training awaits 12 human judgments.
+**Resume here.** Main only. Commit 26d3f49 was deployed. Two browser filter passes succeeded, Prometheus recovered and Grafana is healthy. Both historical PDFs returned 404 but matched local originals. Rebuild backend for the storage fix, then compare both API downloads with their saved hashes. Hosted frontend CI failed in the combined dashboard step. Check the separate steps on the next push. Training still requires 12 human judgments. See [component plan](docs/COMPONENT_PLAN.md).
 
 The offline regression suite covers pagination, dashboard API reads, report persistence and hashes, local reference matching after generation, and role-controlled finding history. Reference excerpts stay local. Unsupported PDF glyphs display as Unicode codes. Access accounts require configuration for shared use (see README). Keep V2 and pause prompt experiments.
 

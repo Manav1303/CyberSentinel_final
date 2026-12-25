@@ -44,6 +44,8 @@ services:
         condition: service_healthy
     environment:
       APP_ENV: ${APP_ENV:-development}
+      REPORTS_DIR: /app/.reports
+      LEGACY_REPORTS_DIR: /app/legacy-reports
       LOCAL_DOCKER_DASHBOARD: ${LOCAL_DOCKER_DASHBOARD:-false}
       ACCESS_ACCOUNTS: ${ACCESS_ACCOUNTS:-[]}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
@@ -63,6 +65,7 @@ services:
     volumes:
       - evidence_data:/app/.evidence
       - reports_data:/app/.reports
+      - ./.reports:/app/legacy-reports:ro
     security_opt:
       - no-new-privileges:true
     cap_drop:

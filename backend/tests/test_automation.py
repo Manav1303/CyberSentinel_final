@@ -465,3 +465,23 @@ def test_compose_monitoring_only_reads_metrics(monkeypatch) -> None:
     monkeypatch.setattr(settings, "app_env", "production")
     with pytest.raises(HTTPException):
         check("/metrics")
+
+
+def test_legacy_pdf_download(
+    client: TestClient, db_session: Session, tmp_path: Path, monkeypatch
+) -> None:
+    target, _ = _seed_target_and_finding(db_session)
+    report = report_service.generate_target_report(db_session, target_id=target.id)
+    current = report_service.resolve_report_file_path(report)
+    original = current.read_bytes()
+    legacy = tmp_path / "legacy"
+    legacy.mkdir()
+    old = current.rename(legacy / current.name)
+    monkeypatch.setattr(report_service, "LEGACY_REPORTS_DIR", str(legacy))
+    url = f"/api/v1/reports/{report.id}/download"
+    assert client.get(url).content == original
+    assert not current.exists()
+    old.write_bytes(b"incorrect contents")
+    assert client.get(url).status_code == 404
+    current.write_bytes(original)
+    assert client.get(url).content == original

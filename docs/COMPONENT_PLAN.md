@@ -17,7 +17,7 @@ Steps 1 to 4 implemented. Target selection persists between reports and findings
 
 Step 5. Run python offline_eval.py --require-quality in backend. Exit 2 with 0/12 distinct approved quality judgments. Duplicate reviews cannot replace missing cases. Keep independent evaluation data separate. No training, uploads or model changes.
 
-Step 6. API healthy at migration 0006. Deployed Prometheus scrape still returns 403. Local code permits internal backend GET /metrics in opt-in Docker development. Docker denied deployment. Rebuild, verify monitoring and repeat the dashboard workflow twice. Confirm GitHub main and CI.
+Step 6. API healthy at migration 0006. Prometheus recovered after deploying 26d3f49. Local code permits internal backend GET /metrics in opt-in Docker development. Dashboard filtering and 11 API reads passed twice. GitHub main matched 26d3f49. Hosted dashboard CI failed, detailed logs inaccessible. The subsequent storage change uses /app/.reports and a read-only legacy mount. Both local originals passed two checksum checks. Two runs of python -m pytest tests/test_automation.py -k "pdf or synthetic_report" passed five tests each. Recheck API downloads after rebuilding.
 
 ## Checks passed twice
 
