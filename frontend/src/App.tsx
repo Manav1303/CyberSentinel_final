@@ -1,3 +1,4 @@
+import { reviewChecks } from "./review";
 import { selectRecords } from "./targetView";
 import { accessFailure, connectionLabel, type AccessState } from "./connection";
 import { Evaluation } from "./Evaluation";
@@ -192,6 +193,7 @@ export default function App() {
   const [tab, setTab] = useState<TabId>("dashboard");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [generating, setGenerating] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [showInfoFeed, setShowInfoFeed] = useState(true);
 
@@ -361,15 +363,19 @@ export default function App() {
   const handleGenerateReport = async (targetId: string) => {
     setError(null);
     setNotice(null);
+    if (generating) return;
+    setGenerating(targetId);
     try {
-      await apiRequest<ReportItem>("/api/v1/reports", {
+      const report = await apiRequest<ReportItem>("/api/v1/reports", {
         method: "POST",
         body: JSON.stringify({ target_id: targetId, report_type: "executive" }),
       });
-      setNotice("PDF report generated.");
+      setNotice(`PDF version ${report.version} is ready in Reports.`);
       await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not generate report.");
+    } finally {
+      setGenerating(null);
     }
   };
 
@@ -619,33 +625,32 @@ export default function App() {
           </div>
         </header>
 
-        {/* Mobile Nav */}
-        <div className="flex gap-1 overflow-x-auto border-b border-[#26282e] bg-[#17181c] px-4 py-2 md:hidden">
-          {navItems.map((item) => (
-            <button
-              key={item.id}
-              type="button"
+        <nav aria-label="Mobile navigation" className="flex gap-2 overflow-x-auto border-b border-zinc-800 bg-[#17181c] px-3 py-2 md:hidden">
+          {navItems.map(item => (
+            <button key={item.id} type="button" aria-current={tab === item.id ? "page" : undefined}
               onClick={() => setTab(item.id)}
-              className={`whitespace-nowrap rounded px-2.5 py-1 text-xs ${
-                tab === item.id ? "bg-rose-600 text-white" : "bg-[#23252b] text-zinc-400"
-              }`}
-            >
+              className={`min-h-11 shrink-0 rounded-lg px-3 text-sm font-medium ${
+                tab === item.id ? "bg-rose-700 text-white" : "bg-[#23252b] text-zinc-200"
+              }`}>
               {item.label}
             </button>
           ))}
-        </div>
+        </nav>
 
-        <main className="flex-1 p-5">
+        <main className="min-w-0 flex-1 p-3 sm:p-5">
           {error && (
-            <div className="mb-4 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-sm text-red-300">
+            <div role="alert" className="mb-4 break-words rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-sm text-red-300">
               {error}
             </div>
           )}
-          {notice && (
-            <div className="mb-4 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-300">
-              {notice}
-            </div>
-          )}
+          <div role="status" aria-live="polite" aria-atomic="true">
+            {(notice || generating) && (
+              <div className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-200">
+                <span>{notice || "Generating PDF..."}</span>
+                {notice && <button type="button" className="min-h-11 underline" onClick={() => setNotice(null)}>Dismiss</button>}
+              </div>
+            )}
+          </div>
 
           <div hidden={tab !== "evaluation"}><Evaluation /></div>
           {tab !== "evaluation" && signIn && (
@@ -975,10 +980,11 @@ export default function App() {
                       </button>
                       <button
                         type="button"
+                        disabled={generating !== null}
                         onClick={() => void handleGenerateReport(t.id)}
                         className="rounded border border-[#3a3d46] px-2.5 py-1 text-xs text-zinc-200 hover:bg-[#2c2f37]"
                       >
-                        Generate PDF
+                        {generating === t.id ? "Generating PDF..." : "Generate PDF"}
                       </button>
                     </td>
                   </tr>
@@ -1640,6 +1646,11 @@ function ProposalReview({ run }: { run?: AgentRunItem }) {
         <h4 className="font-semibold text-white">Recorded observation</h4>
         <p>{evidence?.title || "No title recorded"} &middot; Confidence: {evidence?.confidence ?? review?.confidence ?? "unknown"}</p>
         <p>Evidence ID: {evidence?.evidence_id || "Not linked"}</p>
+        <h4 className="font-semibold text-white">Review checklist</h4>
+        <ul className="list-disc pl-4 text-amber-200">
+          {reviewChecks(evidence?.evidence_id, review?.background?.length ?? 0, steps.length)
+            .map(check => <li key={check}>{check}</li>)}
+        </ul>
         <h4 className="font-semibold text-white">AI suggestion</h4>
         {steps.length ? <ol className="list-decimal pl-4">
           {steps.map((step, i) => <li key={i}>{step}</li>)}

@@ -1,5 +1,11 @@
 # CyberSentinel handoff
 
+## Phases 11 to 16 | 27 December 2026
+
+**Resume here.** Main only. Baseline f9f1f2c passed all three jobs in GitHub Actions run 52076080546. Verify the next run for the new non-root checks, mobile navigation and dashboard timings. Rebuild both containers and check the six Grafana panels. Docker engine access was denied in this session. Live metrics were verified at Prometheus only. See docs/COMPONENT_PLAN.md for timings and functional results.
+
+Keep deployment private. The Render configuration requires ACCESS_ACCOUNTS and CORS_ORIGINS as JSON arrays. Use distinct reviewer and administrator identities and the exact web origin. The staging kill switch remains on. No identity provider, durable cloud file storage, backup recovery of private evidence or external deployment was configured. Confirm these before release. The local workflow remains unchanged for access. Human quality remains 0/12. Follow docs/AGENT_EVALUATION.md for genuine private reviews. The PDF notification is in-app only.
+
 ## Report formatter | 27 December 2026
 
 **Resume here.** Main only. Two hosted Colab position decoders (seeds 27 and 28) each reproduced the fixed synthetic wording for 50 training, 15 validation and 5,090 additional count combinations. Only the numeric slots vary. This measures formatting alone. The PDF uses the frozen first sentence for multiple open/resolved records. Other statuses use explicit totals. The report omits the synthetic verification claim. Rebuild the backend to deploy. No Gemini weights changed.

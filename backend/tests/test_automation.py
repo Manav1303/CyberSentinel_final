@@ -334,6 +334,7 @@ def test_synthetic_report_round_trip(client: TestClient, db_session: Session) ->
         assert finding_id in text
         assert f"Target ID: {target_id}" in text
         assert f"Evidence ID: {evidence_id}" in text
+        assert "Evidence links: 1 linked, 0 missing" in text
         assert "private-fixture-path" not in text
         assert ("Status: open" if version == 1 else "Status: resolved") in text
         if version == 1:

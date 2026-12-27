@@ -133,6 +133,7 @@ def generate_target_report(
     )
     version = int(latest_version or 0) + 1
 
+    linked = sum(bool(f.evidence_id) for f in findings)
     lines = [
         f"Target: {target.canonical_url} (mode={target.mode.value}, status={target.status.value})",
         f"Target ID: {target.id}",
@@ -141,6 +142,7 @@ def generate_target_report(
         f"Total Findings: {len(findings)}",
         "",
         "Findings Summary:",
+        f"Evidence links: {linked} linked, {len(findings) - linked} missing",
         *([status_summary(findings)] if findings else []),
     ]
     if not findings:

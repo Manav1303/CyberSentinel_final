@@ -9,6 +9,14 @@ services:
     envVars:
       - key: APP_ENV
         value: staging
+      - key: LOCAL_DOCKER_DASHBOARD
+        value: "false"
+      - key: KILL_SWITCH_ACTIVE
+        value: "true"
+      - key: ACCESS_ACCOUNTS
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
       - key: LLM_PROVIDER
         value: gemini
       - key: GEMINI_API_KEY

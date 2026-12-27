@@ -44,3 +44,15 @@ Run the backend checks with python -m pytest from backend. The combined run was 
 Plan for reporting integration. Check offline reviews, refine agent_service guidance, extend cloud examples, validate both checkpoints, integrate the exported sentence in report_service and repeat the tests in test_agents and test_report_examples.
 
 Both runs passed with external connections disabled. From backend, pytest -q tests/test_agents.py tests/test_automation.py tests/test_offline_eval.py --tb=short --disable-warnings passed 37 tests with two warnings per run. From root, python -m unittest discover -s cloud -p test_report_examples.py passed 3 twice. Ruff passed twice on the changed Python files. The mock provider verifies review guidance and PDF versioning. No live customer data was used.
+
+27 December implementation order. Check baseline CI and service health, strengthen container checks in ci.yml, clarify proposal review in App.tsx, add evidence coverage to report_service.py, improve mobile feedback, validate access accounts in config.py, prepare staging in render.yaml and repeat the integrated checks. Keep deployment private until account configuration and persistence are verified.
+
+## Phase checks | 27 December 2026
+
+11. Baseline GitHub run 52076080546 passed backend, frontend and image jobs. Local dashboard 200 and health ok. Updated CI checks both runtime users.
+12. In frontend, node --experimental-strip-types --test review.test.mjs passed 2. In backend, python offline_eval.py --require-quality returned 2 with 0/12 judgments.
+13. In backend, pytest -q tests/test_agents.py tests/test_automation.py tests/test_offline_eval.py --tb=short --disable-warnings passed 38 with external connections disabled. Coverage includes missing and linked evidence and stable reference order.
+14. In frontend, tsc --noEmit, node --experimental-strip-types --test review.test.mjs targetView.test.mjs connection.test.mjs report.test.mjs (20), and node node_modules/vite/bin/vite.js build --outDir node_modules/.cs-release-check passed. Playwright --list found desktop and mobile tests. Browser execution awaits CI.
+15. In backend, pytest -q tests/test_release_config.py tests/test_automation.py -k "account or roles or local_docker" passed 7. All six dashboard expressions returned a Prometheus series. Grafana database health ok. Baseline restore tested synthetic rows only.
+16. Render YAML parsed and staging settings checked. No public deployment. Integrated backend run added tests/test_release_config.py to the phase 13 command and passed 45 with two warnings. Ruff passed on changed service/configuration code.
+From root, python monitoring/check_dashboard.py ran 20 sequential GETs per endpoint on the existing development stack. Median/p95 milliseconds were dashboard 5.32/27.97, health 10.64/31.28, targets 12.75/28.05, findings 12.16/32.96, reports 13.80/34.02. Both PDF hashes matched. This is a local warm-service sample, with no concurrency or browser render measurement.

@@ -2,13 +2,14 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT_ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
 
 
 class AccessAccount(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, hide_input_in_errors=True)
     name: str = Field(min_length=1, max_length=128)
     role: Literal["reviewer", "admin"]
     digest: str = Field(pattern="^[0-9a-f]{64}$")
@@ -55,7 +56,25 @@ class Settings(BaseSettings):
     # Global emergency kill switch (blocks all scan execution when True)
     kill_switch_active: bool = False
 
+    @field_validator("database_url")
+    @classmethod
+    def postgres_driver(cls, url: str) -> str:
+        # Managed connection strings omit the installed SQLAlchemy driver.
+        if url.startswith(("postgres://", "postgresql://")):
+            return "postgresql+psycopg://" + url.split("://", 1)[1]
+        return url
+
+    @field_validator("access_accounts")
+    @classmethod
+    def unique_accounts(cls, accounts: list[AccessAccount]) -> list[AccessAccount]:
+        if len({a.name.casefold() for a in accounts}) != len(accounts):
+            raise ValueError("Each audit identity must have a distinct name.")
+        if len({a.digest for a in accounts}) != len(accounts):
+            raise ValueError("Each access account must have a distinct digest.")
+        return accounts
+
     model_config = SettingsConfigDict(
+        hide_input_in_errors=True,
         env_file=str(ROOT_ENV_FILE),
         env_file_encoding="utf-8",
         extra="ignore",

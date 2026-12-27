@@ -156,5 +156,6 @@ def search_knowledge(
             )
         )
 
-    scored.sort(key=lambda item: item.score, reverse=True)
+    # Stable ties keep the same background sources visible across repeated exports.
+    scored.sort(key=lambda item: (-item.score, item.source_name, item.title, item.chunk_id))
     return scored[: max(1, min(limit, 25))]

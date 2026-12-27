@@ -22,3 +22,14 @@ test("dashboard loads real API health and navigates core views", async ({ page }
   await page.getByRole("button", { name: /Disclosures/i }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Disclosures" })).toBeVisible();
 });
+
+test("mobile reports navigation identifies the current view", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("http://127.0.0.1:5173/");
+  const nav = page.getByRole("navigation", { name: "Mobile navigation" });
+  const reports = nav.getByRole("button", { name: "Reports", exact: true });
+  await reports.click();
+  await expect(reports).toHaveAttribute("aria-current", "page");
+  await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+  expect((await reports.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+});

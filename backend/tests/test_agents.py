@@ -392,6 +392,7 @@ def test_review_to_versioned_pdf(client, db_session, monkeypatch, tmp_path):
         )
         assert fid in text and status in text.lower()
         assert f"Recorded statuses: {status} (1)" in text
+        assert "Evidence links: 0 linked, 1 missing" in text
         assert "PRIVATE_FIXTURE" not in text and "nosniff" not in text
         if version == 1:
             first_url, first_pdf = url, pdf
@@ -417,3 +418,13 @@ def test_frozen_report_sentence():
             )
     mixed = status_summary([row("false_positive"), row("in_progress"), row("open")])
     assert mixed == "Recorded statuses: false positive (1), in progress (1), open (1)"
+
+
+def test_equal_score_reference_order(db_session):
+    from app.services.knowledge_service import ingest_document, search_knowledge
+
+    for name in ("Zeta", "Alpha"):
+        ingest_document(db_session, source_name=name, source_version="1",
+                        license_info="fixture", title="Reference", content="CWE-693 example")
+    refs = search_knowledge(db_session, query="", cwe_id="CWE-693", limit=1)
+    assert refs[0].source_name == "Alpha"
