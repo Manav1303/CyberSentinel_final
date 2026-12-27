@@ -1,5 +1,7 @@
 # CyberSentinel component plan | 25 December 2026
 
+27 December plan on main. Isolate the image check and test nonempty restore in ci.yml. Exercise mock recommendation through PDF export in test_agents.py. Check the offline review queue, document cloud preparation and record release blockers in HANDOVER.md and CURRENT_STATUS.md.
+
 Build one small change at a time on main. Test each change before moving on. Repeat the integrated workflow twice before release. Use synthetic records in isolation. Keep existing user data and private review notes out of fixtures.
 
 | Order | Component | Completion check |
@@ -30,3 +32,11 @@ Run the backend checks with python -m pytest from backend. The combined run was 
 - tests/test_automation.py tests/test_security_phase8.py -k "compose_monitoring or grafana or metrics_endpoint" (3, external connections disabled).
 - Frontend node --test targetView.test.mjs connection.test.mjs report.test.mjs (18), tsc --noEmit and node node_modules/vite/bin/vite.js build --outDir node_modules/.cs-release-check.
 - Schema-only PostgreSQL restores matched 17 tables and 166 columns. Both disposable databases removed. The PostgreSQL 18 client emitted a transaction_timeout setting unsupported by the server. Only this setting was omitted from the rehearsal SQL. Full data recovery is unverified.
+
+## 27 December repeat checks
+
+- Backend from backend with external connections disabled, pytest -q tests/test_agents.py tests/test_automation.py tests/test_offline_eval.py --tb=short --disable-warnings passed 36 tests twice with two warnings. Includes mock recommendations through manual closure and immutable PDF downloads.
+- Frontend from frontend, node --experimental-strip-types --test report.test.mjs connection.test.mjs targetView.test.mjs passed 18 twice. VITE_API_BASE_URL=https://api.ci.invalid with node node_modules/vite/bin/vite.js build --outDir node_modules/.ci-url-check built twice and the URL was present.
+- From root, python -m unittest discover -s cloud -p test_report_examples.py passed two tests twice. python cloud/prepare_report_examples.py produced the same two digests twice.
+- Backend python offline_eval.py --prepare --require-quality returned 2 twice. All 12 retrieval checks passed. No human judgments were available.
+- YAML parsed twice locally. Hosted Docker, browser and restore jobs still need a green run.

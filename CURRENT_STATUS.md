@@ -1,6 +1,14 @@
 # Current Status
 
-## Start here | Product verification | 25 December 2026
+## Release checks | 27 December 2026
+
+**Resume here.** Main only. Verify the new frontend-image job, Playwright and the disposable three-row restore on GitHub. Run 51804438781 failed during frontend image verification. The new workflow separates build, URL checks and service readiness. The original cause remains unconfirmed. The local dashboard, API health, both stored PDF hashes, Grafana database and Prometheus target passed twice. Shared production release is pending hosted CI, access configuration and recovery verification.
+
+The local review queue has 12 pending templates. Collect genuine synthetic proposals and independent human judgments following docs/AGENT_EVALUATION.md. Keep these files private. Run python offline_eval.py --require-quality from backend before considering model changes. The gate returned 2 twice with 0/12 judged.
+
+Cloud preparation covers status writing only. In a hosted notebook import build from prepare_report_examples.py and call build() to obtain 50 synthetic training and 15 validation examples. These exercise formatting only. Keep validation separate and compare factual counts and verification language against the deterministic template before considering deployment. No provider selected for tuning, no upload, no weights changed.
+
+## Historical checkpoint | Product verification | 25 December 2026
 
 **Resume here.** Main only. Deployed 17a2e31. Both historical PDFs returned 200 with matching checksums twice. API, database, dashboard, Prometheus and Grafana passed twice. Backend CI passed. Browser dependency installation failed in [frontend CI](https://github.com/Manav1303/CyberSentinel_final/actions/runs/51801564647). Next verify the revised workflow on GitHub. No Docker rebuild needed for this CI-only change. Training still awaits 12 human judgments.
 

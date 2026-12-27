@@ -346,3 +346,49 @@ def test_local_review_provenance(db_session: Session) -> None:
     assert "background" not in run.observed_evidence
     assert "LOCAL_ONLY" not in str(provider.prompts)
     assert "LOCAL_ONLY" not in str(run.analysis_output)
+
+
+def test_review_to_versioned_pdf(client, db_session, monkeypatch, tmp_path):
+    import hashlib
+    import re
+
+    from app.services import report_service
+
+    monkeypatch.setattr(report_service, "REPORTS_DIR", tmp_path)
+    provider = RecordingTestProvider()
+    monkeypatch.setattr(agent_service, "get_llm_provider", lambda: provider)
+    finding = _seed_finding(db_session, description="PRIVATE_FIXTURE")
+    fid, tid = finding.id, finding.target_id
+    response = client.post(f"/api/v1/agents/investigate/{fid}")
+    assert response.status_code == 200
+    output = response.json()["analysis_output"]
+    assert output["local_review"]["needs_review"]
+    steps = output["ai_inference"]["remediation_proposal"]["steps"]
+    assert steps and len(provider.prompts) == 4
+    assert client.get("/api/v1/findings").json()[0]["status"] == "open"
+    for version, status in enumerate(("open", "resolved"), 1):
+        if version == 2:
+            change = client.patch(
+                f"/api/v1/findings/{fid}/status",
+                json={"previous": "open", "status": status, "reason": "Synthetic review"},
+            )
+            assert change.status_code == 200
+        result = client.post(
+            "/api/v1/reports", json={"target_id": tid, "report_type": "executive"}
+        )
+        assert result.status_code == 201
+        report = result.json()
+        assert report["version"] == version
+        db_session.expunge_all()
+        url = f"/api/v1/reports/{report['id']}/download"
+        pdf = client.get(url).content
+        assert hashlib.sha256(pdf).hexdigest() == report["sha256_hash"]
+        text = " ".join(
+            bytes.fromhex(token.decode()).decode("cp1252")
+            for token in re.findall(rb"<([A-F0-9]+)> Tj", pdf)
+        )
+        assert fid in text and status in text.lower()
+        assert "PRIVATE_FIXTURE" not in text and "nosniff" not in text
+        if version == 1:
+            first_url, first_pdf = url, pdf
+    assert client.get(first_url).content == first_pdf
