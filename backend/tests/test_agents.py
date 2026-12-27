@@ -363,6 +363,9 @@ def test_review_to_versioned_pdf(client, db_session, monkeypatch, tmp_path):
     assert response.status_code == 200
     output = response.json()["analysis_output"]
     assert output["local_review"]["needs_review"]
+    guidance = output["local_review"]["guidance"]
+    assert "Link the original evidence" in guidance and "staging" in guidance
+    assert "applicable reference" in guidance
     steps = output["ai_inference"]["remediation_proposal"]["steps"]
     assert steps and len(provider.prompts) == 4
     assert client.get("/api/v1/findings").json()[0]["status"] == "open"
@@ -388,7 +391,29 @@ def test_review_to_versioned_pdf(client, db_session, monkeypatch, tmp_path):
             for token in re.findall(rb"<([A-F0-9]+)> Tj", pdf)
         )
         assert fid in text and status in text.lower()
+        assert f"Recorded statuses: {status} (1)" in text
         assert "PRIVATE_FIXTURE" not in text and "nosniff" not in text
         if version == 1:
             first_url, first_pdf = url, pdf
     assert client.get(first_url).content == first_pdf
+
+
+def test_frozen_report_sentence():
+    from types import SimpleNamespace
+
+    from app.models.entities import FindingStatus
+    from app.services.report_service import status_summary
+
+    def row(status):
+        return SimpleNamespace(status=FindingStatus(status))
+
+    assert status_summary([]) == ""
+    for total in range(2, 101):
+        for resolved in range(total + 1):
+            pending = total - resolved
+            items = [row("resolved")] * resolved + [row("open")] * pending
+            assert status_summary(items) == (
+                f"Of {total} records, {resolved} are marked resolved and {pending} remain open."
+            )
+    mixed = status_summary([row("false_positive"), row("in_progress"), row("open")])
+    assert mixed == "Recorded statuses: false positive (1), in progress (1), open (1)"

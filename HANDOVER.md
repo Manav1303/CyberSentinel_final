@@ -1,5 +1,11 @@
 # CyberSentinel handoff
 
+## Report formatter | 27 December 2026
+
+**Resume here.** Main only. Two hosted Colab position decoders (seeds 27 and 28) each reproduced the fixed synthetic wording for 50 training, 15 validation and 5,090 additional count combinations. Only the numeric slots vary. This measures formatting alone. The PDF uses the frozen first sentence for multiple open/resolved records. Other statuses use explicit totals. The report omits the synthetic verification claim. Rebuild the backend to deploy. No Gemini weights changed.
+
+Run python offline_eval.py --prepare --require-quality in backend under the actual reviewer account. The sandbox had no visible reviews and created 12 blank templates in its own local storage. Collect original proposals and independent human judgments outside Git. Both quality checks returned 2 with 0/12 judged. Follow docs/AGENT_EVALUATION.md. Production and hosted CI verification remain open.
+
 ## Release checks | 27 December 2026
 
 **Resume here.** Main only. Verify the new frontend-image job, Playwright and the disposable three-row restore on GitHub. Run 51804438781 failed during frontend image verification. The new workflow separates build, URL checks and service readiness. The original cause remains unconfirmed. The local dashboard, API health, both stored PDF hashes, Grafana database and Prometheus target passed twice. Shared production release is pending hosted CI, access configuration and recovery verification.

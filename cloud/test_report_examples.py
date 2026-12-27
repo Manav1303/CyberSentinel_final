@@ -1,6 +1,6 @@
 import unittest
 
-from prepare_report_examples import build
+from prepare_report_examples import build, unseen_counts
 
 
 class ReportExamplesTest(unittest.TestCase):
@@ -19,3 +19,9 @@ class ReportExamplesTest(unittest.TestCase):
                 self.assertIn(f'{facts["resolved"]} are marked resolved', row["output"])
                 self.assertIn(f'{facts["open"]} remain open', row["output"])
                 self.assertIn("Independent verification is pending", row["output"])
+
+    def test_unseen(self):
+        rows = list(unseen_counts())
+        self.assertEqual(len(rows), 5090)
+        self.assertEqual(len(set(rows)), len(rows))
+        self.assertTrue(all(n > 10 and n == r + o and min(r, o) >= 0 for n, r, o in rows))

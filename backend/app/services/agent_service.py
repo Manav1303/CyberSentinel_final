@@ -136,9 +136,13 @@ def investigate_finding(
             "confidence": finding.confidence,
             "needs_review": True,
             "guidance": (
-                "Check the proposed fix against the original evidence and background sources."
+                "Compare the proposal with the linked evidence and references. "
+                  "Verify the expected result in staging before recording a resolution."
                 if references and finding.evidence_id else
-                "Missing evidence link or matching reference. Require developer review."
+                "Require developer review. "
+                  + ("Link the original evidence. " if not finding.evidence_id else "")
+                  + ("Check an applicable reference. " if not references else "")
+                  + "Keep the proposal provisional until verified in staging."
             ),
         },
     }

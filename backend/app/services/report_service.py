@@ -1,5 +1,6 @@
 import hashlib
 import os
+from collections import Counter
 from pathlib import Path
 
 from sqlalchemy import func, select
@@ -93,6 +94,23 @@ def build_simple_pdf(title: str, lines: list[str]) -> bytes:
     return bytes(buffer)
 
 
+# Frozen first sentence from both Colab position decoders. Verification state
+# is untracked, so omit the synthetic second sentence and retain PDF limitations.
+_STATUS_WORDS = "Of copy0 records, copy1 are marked resolved and copy2 remain open."
+
+
+def status_summary(findings: list[Finding]) -> str:
+    counts = Counter(f.status.value for f in findings)
+    if not counts:
+        return ""
+    if len(findings) == 1 or counts.keys() - {"open", "resolved"}:
+        return "Recorded statuses: " + ", ".join(
+            f"{key.replace('_', ' ')} ({count})" for key, count in sorted(counts.items())
+        )
+    slots = {"copy0": len(findings), "copy1": counts["resolved"], "copy2": counts["open"]}
+    return " ".join(str(slots.get(word, word)) for word in _STATUS_WORDS.split())
+
+
 def generate_target_report(
     db: Session, *, target_id: str, report_type: str = "executive"
 ) -> Report:
@@ -123,6 +141,7 @@ def generate_target_report(
         f"Total Findings: {len(findings)}",
         "",
         "Findings Summary:",
+        *([status_summary(findings)] if findings else []),
     ]
     if not findings:
         lines.append("- No findings recorded.")

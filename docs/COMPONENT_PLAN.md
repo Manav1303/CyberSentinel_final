@@ -40,3 +40,7 @@ Run the backend checks with python -m pytest from backend. The combined run was 
 - From root, python -m unittest discover -s cloud -p test_report_examples.py passed two tests twice. python cloud/prepare_report_examples.py produced the same two digests twice.
 - Backend python offline_eval.py --prepare --require-quality returned 2 twice. All 12 retrieval checks passed. No human judgments were available.
 - YAML parsed twice locally. Hosted Docker, browser and restore jobs still need a green run.
+
+Plan for reporting integration. Check offline reviews, refine agent_service guidance, extend cloud examples, validate both checkpoints, integrate the exported sentence in report_service and repeat the tests in test_agents and test_report_examples.
+
+Both runs passed with external connections disabled. From backend, pytest -q tests/test_agents.py tests/test_automation.py tests/test_offline_eval.py --tb=short --disable-warnings passed 37 tests with two warnings per run. From root, python -m unittest discover -s cloud -p test_report_examples.py passed 3 twice. Ruff passed twice on the changed Python files. The mock provider verifies review guidance and PDF versioning. No live customer data was used.

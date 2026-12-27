@@ -19,6 +19,15 @@ def build():
     return splits
 
 
+def unseen_counts():
+    """Independent interpolation-free stress cases used in Colab."""
+    for total in range(11, 101):
+        for resolved in range(total + 1):
+            yield total, resolved, total - resolved
+    for resolved in (0, 1, 500000, 999999, 1000000):
+        yield 1000000, resolved, 1000000 - resolved
+
+
 if __name__ == "__main__":
     for name, examples in build().items():
         payload = json.dumps(examples, sort_keys=True).encode()
