@@ -165,3 +165,30 @@ def test_quality_review_is_separate_and_private(tmp_path, monkeypatch, capsys):
     data["quality_v2"]["actionable"] = "true"
     with pytest.raises(ValueError):
         ev.Review.model_validate(data)
+
+
+def test_review_batch(tmp_path, monkeypatch):
+    import review_batch as batch
+
+    monkeypatch.setattr(ev, "REVIEW_HOME", tmp_path)
+    rows = {str(i): {"evidence": case["evidence"],
+                     **{s: {"fixture": True} for s in batch.STAGES}}
+            for i, case in enumerate(DATA["cases"].values(), 1)}
+    data = {"model": "gemini-3.1-flash-lite", "cases": rows}
+    drafts = batch.unpack(data)
+    assert len(drafts) == 12 and all(not d.approved for _, d in drafts)
+    path = tmp_path / "batch.json"
+    path.write_text(json.dumps(data))
+    replies = iter(["nyn", "Needs staging evidence", "SAVE"] + ["skip"] * 11)
+    monkeypatch.setattr("builtins.input", lambda prompt: next(replies))
+    batch.review_batch(path, "Fixture reviewer")
+    files = list((tmp_path / "local_reviews").glob("*.json"))
+    assert len(files) == 1
+    review = ev.Review.model_validate_json(files[0].read_bytes())
+    assert review.quality_v2.evidence_aligned and not review.quality_v2.actionable
+    rows["1"]["evidence"] = {}
+    with pytest.raises(ValueError):
+        batch.unpack(data)
+    del rows["1"]
+    with pytest.raises(ValueError):
+        batch.unpack(data)

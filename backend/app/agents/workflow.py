@@ -125,11 +125,15 @@ def build_investigation_graph(
         data, p_tok, c_tok, lat = call_stage(
             "Stage: Remediation Proposal. Propose safe, verifiable remediation steps "
             "requiring developer review and staging tests. If evidence is insufficient, "
-            "request review before suggesting changes. Never claim fixes are applied. "
+            "request developer review and identify missing evidence without assuming a defect. "
+            "For sufficient evidence specify the affected control and expected staging outcome. "
+            "Use a nonempty array of strings for steps. Never claim fixes are applied. "
+            "Use only exact supplied reference IDs in references, otherwise return []. "
             "Return keys: steps, verification_guidance, references.",
             {
                 "evidence": state["observed_evidence"],
                 "risk": state["risk_assessment"],
+                "validation": state["validation_result"],
             },
         )
         return {

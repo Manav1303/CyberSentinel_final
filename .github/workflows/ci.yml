@@ -89,6 +89,13 @@ jobs:
           fi
       - name: Test dashboard twice
         run: ./node_modules/.bin/playwright test e2e/smoke.spec.ts --repeat-each=2 --workers=1 --reporter=list
+      - name: Verify the monitoring profile
+        working-directory: .
+        env:
+          LOCAL_DOCKER_DASHBOARD: "true"
+        run: |
+          docker compose --profile monitoring up -d --no-deps prometheus grafana
+          python3 monitoring/check_monitoring.py
       - name: Show container status after a failure
         if: failure()
         working-directory: .

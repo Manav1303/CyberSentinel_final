@@ -1,5 +1,11 @@
 # CyberSentinel handoff
 
+## Release follow-up | 27 December 2026
+
+**Resume here.** Baseline 8b68243 passed all three jobs in GitHub Actions run 52077486093 including both dashboard runs and disposable database restore. Confirm the new revision separately. The revised prompt supplies validation to the remediation step. Follow docs/AGENT_EVALUATION.md for batch review. No live Gemini score or human approval claimed.
+
+Local Grafana database and six Prometheus expressions passed. An authenticated visual check is pending. An isolated PDF backup round trip passed with an existing test database. No production data recovery was performed. The optional cloud/render-persistent.yaml is a paid Render blueprint, not deployed. Before activation confirm service costs, storage ownership and writability for the runtime user, independent backups, explicit HTTPS origins and distinct access accounts. Shared startup rejects missing administrators or development access. OIDC remains unimplemented. Keep staging private, check health, reviewer/admin isolation, report retrieval after restart and the restore procedure before public release.
+
 ## Phases 11 to 16 | 27 December 2026
 
 **Resume here.** Main only. Baseline f9f1f2c passed all three jobs in GitHub Actions run 52076080546. Verify the next run for the new non-root checks, mobile navigation and dashboard timings. Rebuild both containers and check the six Grafana panels. Docker engine access was denied in this session. Live metrics were verified at Prometheus only. See docs/COMPONENT_PLAN.md for timings and functional results.

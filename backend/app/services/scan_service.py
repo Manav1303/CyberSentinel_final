@@ -1,4 +1,5 @@
 import hashlib
+import os
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -18,7 +19,7 @@ from app.services.authorization_service import (
     record_audit_log,
 )
 
-EVIDENCE_DIR = Path(__file__).resolve().parents[3] / ".evidence"
+EVIDENCE_DIR = Path(os.getenv("EVIDENCE_DIR") or Path(__file__).resolve().parents[3] / ".evidence")
 
 
 class ScanPolicyError(Exception):

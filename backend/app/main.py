@@ -23,12 +23,15 @@ logger = logging.getLogger("cybersentinel.api")
 
 
 def create_app() -> FastAPI:
+    settings.check_shared_access()
+    local = settings.app_env == "development"
     application = FastAPI(
         dependencies=[Depends(require_access)],
         title=settings.app_name,
         version=settings.app_version,
-        docs_url="/docs",
-        redoc_url="/redoc",
+        docs_url="/docs" if local else None,
+        redoc_url="/redoc" if local else None,
+        openapi_url="/openapi.json" if local else None,
     )
 
     application.add_middleware(

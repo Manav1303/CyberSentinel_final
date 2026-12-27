@@ -368,6 +368,7 @@ def test_review_to_versioned_pdf(client, db_session, monkeypatch, tmp_path):
     assert "applicable reference" in guidance
     steps = output["ai_inference"]["remediation_proposal"]["steps"]
     assert steps and len(provider.prompts) == 4
+    assert "validation" in str(provider.prompts[-1])
     assert client.get("/api/v1/findings").json()[0]["status"] == "open"
     for version, status in enumerate(("open", "resolved"), 1):
         if version == 2:

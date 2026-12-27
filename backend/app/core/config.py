@@ -1,6 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -55,6 +56,21 @@ class Settings(BaseSettings):
 
     # Global emergency kill switch (blocks all scan execution when True)
     kill_switch_active: bool = False
+
+    def check_shared_access(self) -> None:
+        if self.app_env == "development":
+            return
+        if self.local_docker_dashboard or not any(a.role == "admin" for a in self.access_accounts):
+            raise ValueError("Shared use requires an administrator and local access disabled.")
+        if not self.cors_origins:
+            raise ValueError("A dashboard origin is required.")
+        for origin in self.cors_origins:
+            url = urlsplit(origin)
+            if (url.scheme != "https" or not url.hostname or "*" in origin
+                    or url.username is not None or url.path or url.query or url.fragment
+                    or origin != f"https://{url.netloc}" or any(c.isspace() for c in origin)):
+                raise ValueError("Use explicit HTTPS dashboard origins.")
+            _ = url.port  # Also reject malformed port numbers.
 
     @field_validator("database_url")
     @classmethod

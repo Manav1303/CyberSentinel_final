@@ -64,3 +64,14 @@ Keep the legacy keyword score for comparisons. For each approved synthetic repla
 Example for a truncated response that omits the header section. “Ask a developer to review the complete final response before changing anything. In staging, check whether the required header appears exactly once.” This meets all three criteria. “Review the header” gives neither a specific observation to obtain nor an expected staging result.
 
 Use actual JSON booleans. Omit the entire field until assessed. The replay command also checks for nonblank steps with more than one word in total and exact reference matches. These are format checks only. Human judgments supply the meaning. All five checks must pass. A failed assessed review returns a nonzero exit code. Missing judgments are counted separately and excluded from the quality denominator. Never infer judgments from score-only cloud reports. Keep review files outside Git.
+
+## Review the twelve synthetic proposals in one session
+
+Open cloud/review_batch.ipynb on a hosted Colab CPU. Only the 12 public synthetic observations and prior synthetic stage responses are used. No private reviews or local knowledge documents are inputs. Confirm the project has billing disabled before typing FREE. Four Gemini calls produce synthetic-review-batch.json. Keep that download outside Git. The new batch uses conservative review instructions and is separate from a live application investigation.
+
+From backend in the project virtual environment, run
+```powershell
+python review_batch.py "$HOME/Downloads/synthetic-review-batch.json" --reviewer "Your reviewer name"
+python offline_eval.py --require-quality
+```
+Judge the original proposal. Supply three y/n letters in order for actionability, evidence alignment and staging verification. Use skip if uncertain. Enter private feedback and type SAVE to record the judgment. Negative judgments are valid records and block readiness. A rerun skips saved cases from the same batch. The evaluator also checks original facts, evidence sufficiency, priority, references and wording. Keep all reviewer records local.

@@ -486,3 +486,27 @@ def test_legacy_pdf_download(
     assert client.get(url).status_code == 404
     current.write_bytes(original)
     assert client.get(url).content == original
+
+def test_report_backup_restores_verified_download(
+    client: TestClient, db_session: Session, tmp_path: Path, monkeypatch
+):
+    from zipfile import ZipFile
+
+    target, _ = _seed_target_and_finding(db_session)
+    report = report_service.generate_target_report(db_session, target_id=target.id)
+    source = report_service.resolve_report_file_path(report)
+    original = source.read_bytes()
+    archive = tmp_path / "synthetic.zip"
+    with ZipFile(archive, "x") as backup:
+        backup.write(source, source.name)
+    restored = tmp_path / "fresh-volume"
+    restored.mkdir()
+    monkeypatch.setattr(report_service, "REPORTS_DIR", restored)
+    monkeypatch.setattr(report_service, "LEGACY_REPORTS_DIR", None)
+    url = f"/api/v1/reports/{report.id}/download"
+    assert client.get(url).status_code == 404
+    with ZipFile(archive) as backup:
+        (restored / source.name).write_bytes(backup.read(source.name))
+    assert client.get(url).content == original
+    (restored / source.name).write_bytes(b"corrupt")
+    assert client.get(url).status_code == 404
