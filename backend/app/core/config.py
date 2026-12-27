@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT_ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
@@ -13,7 +13,14 @@ class AccessAccount(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, hide_input_in_errors=True)
     name: str = Field(min_length=1, max_length=128)
     role: Literal["reviewer", "admin"]
-    digest: str = Field(pattern="^[0-9a-f]{64}$")
+    digest: str | None = Field(default=None, pattern="^[0-9a-f]{64}$")
+    google_sub: str | None = Field(default=None, pattern="^[0-9]{1,255}$")
+
+    @model_validator(mode="after")
+    def single_identity(self):
+        if bool(self.digest) == bool(self.google_sub):
+            raise ValueError("Specify exactly one account identity.")
+        return self
 
 
 class Settings(BaseSettings):
@@ -58,6 +65,12 @@ class Settings(BaseSettings):
     kill_switch_active: bool = False
 
     def check_shared_access(self) -> None:
+        if any(a.google_sub for a in self.access_accounts):
+            if (not self.oidc_client_id
+                    or not self.oidc_client_id.endswith(".apps.googleusercontent.com")
+                    or self.oidc_issuer_url not in (None, "", "https://accounts.google.com")
+                    or self.oidc_audience not in (None, "", self.oidc_client_id)):
+                raise ValueError("Google accounts require matching Google client settings.")
         if self.app_env == "development":
             return
         if self.local_docker_dashboard or not any(a.role == "admin" for a in self.access_accounts):
@@ -85,8 +98,8 @@ class Settings(BaseSettings):
     def unique_accounts(cls, accounts: list[AccessAccount]) -> list[AccessAccount]:
         if len({a.name.casefold() for a in accounts}) != len(accounts):
             raise ValueError("Each audit identity must have a distinct name.")
-        if len({a.digest for a in accounts}) != len(accounts):
-            raise ValueError("Each access account must have a distinct digest.")
+        if len({a.digest or a.google_sub for a in accounts}) != len(accounts):
+            raise ValueError("Each access account must have a distinct identity.")
         return accounts
 
     model_config = SettingsConfigDict(

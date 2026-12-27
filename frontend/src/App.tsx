@@ -1,3 +1,4 @@
+import { GoogleLogin } from "./GoogleLogin";
 import { reviewChecks } from "./review";
 import { selectRecords } from "./targetView";
 import { accessFailure, connectionLabel, type AccessState } from "./connection";
@@ -194,6 +195,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [generating, setGenerating] = useState<string | null>(null);
+  const [manualLogin, setManualLogin] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
   const [showInfoFeed, setShowInfoFeed] = useState(true);
 
@@ -594,7 +596,11 @@ export default function App() {
               Passive Discovery ≠ Scan Permission
             </span>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            {!hasAccessToken() && <GoogleLogin setManual={setManualLogin} onLogin={token => {
+              setAccessToken(token);
+              void loadAll(true);
+            }} />}
             <span
               className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
                 loading ? "border-zinc-600 text-zinc-300" : isHealthy
@@ -653,7 +659,12 @@ export default function App() {
           </div>
 
           <div hidden={tab !== "evaluation"}><Evaluation /></div>
-          {tab !== "evaluation" && signIn && (
+          {tab !== "evaluation" && signIn && !manualLogin && (
+            <p role="status" className="p-4 text-sm text-zinc-200">
+              {access === "invalid" ? "Account not approved or sign-in expired. Try again with an approved Google account." : "Use Google sign-in above to open your dashboard."}
+            </p>
+          )}
+          {tab !== "evaluation" && signIn && manualLogin && (
             <form className="mx-auto mt-8 max-w-md rounded-xl border border-zinc-700 bg-[#1a1b20] p-6"
               onSubmit={event => {
                 event.preventDefault();
@@ -671,7 +682,7 @@ export default function App() {
                   className="mt-2 w-full rounded border border-zinc-600 bg-zinc-900 p-3 focus:border-sky-400" />
               </label>
               {access === "invalid" && !loading && <p role="alert" className="mt-2 text-sm text-rose-300">
-                Invalid access token. Check the token and try again.
+                Sign-in failed. Check your account or access token.
               </p>}
               <button disabled={loading} className="mt-4 w-full rounded bg-rose-600 py-2 font-medium text-white disabled:opacity-60">
                 {loading ? "Connecting..." : "Sign in"}

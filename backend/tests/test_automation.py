@@ -510,3 +510,43 @@ def test_report_backup_restores_verified_download(
     assert client.get(url).content == original
     (restored / source.name).write_bytes(b"corrupt")
     assert client.get(url).status_code == 404
+
+
+def test_google_login_scope(client, monkeypatch):
+    from app.core import google_login
+    from app.core.config import AccessAccount, get_settings
+
+    settings = get_settings()
+    cid = "unit.apps.googleusercontent.com"
+    monkeypatch.setattr(settings, "oidc_client_id", cid)
+    monkeypatch.setattr(settings, "oidc_audience", cid)
+    monkeypatch.setattr(settings, "app_env", "development")
+    monkeypatch.setattr(settings, "access_accounts", [])
+    url = "/api/v1/auth/google"
+    assert client.get(url).json()["setup"]
+    claims = {"aud": cid, "sub": "1234"}
+
+    def verified(token, transport, audience):
+        assert audience == cid
+        if token == "bad.id.token":
+            raise ValueError("rejected")
+        return claims
+
+    monkeypatch.setattr(google_login, "verify_oauth2_token", verified)
+    client.headers["Authorization"] = "Bearer test.id.token"
+    assert client.post(url + "/subject").json() == {"subject": "1234"}
+    reviewer = AccessAccount(name="Test", role="reviewer", google_sub="1234")
+    monkeypatch.setattr(settings, "access_accounts", [reviewer])
+    settings.check_shared_access()
+    assert client.post(url + "/subject").status_code == 403
+    assert client.get(url).json() == {"client_id": cid, "setup": False, "manual": False}
+    assert client.get("/api/v1/findings").status_code == 200
+    assert client.post("/api/v1/reports", json={}).status_code == 403
+    claims["sub"] = "9876"
+    assert client.get("/api/v1/findings").status_code == 401
+    claims.update(sub="1234", aud="another-client")
+    assert client.get("/api/v1/findings").status_code == 401
+    client.headers["Authorization"] = "Bearer bad.id.token"
+    assert client.get("/api/v1/findings").status_code == 401
+    client.headers.pop("Authorization")
+    assert client.get("/api/v1/findings").status_code == 401

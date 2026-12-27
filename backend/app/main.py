@@ -50,6 +50,28 @@ def create_app() -> FastAPI:
         response.headers["Referrer-Policy"] = "no-referrer"
         return response
 
+    @application.get(settings.api_v1_prefix + "/auth/google")
+    def google_config():
+        enabled = any(a.google_sub for a in settings.access_accounts)
+        setup = local and not settings.access_accounts
+        return {
+            "client_id": settings.oidc_client_id if enabled or setup else None,
+            "setup": setup,
+            "manual": any(a.digest for a in settings.access_accounts),
+        }
+
+    if local:
+        @application.post(settings.api_v1_prefix + "/auth/google/subject")
+        def google_subject(request: Request):
+            from fastapi import HTTPException
+
+            from app.core.google_login import verify_subject
+
+            scheme, _, token = request.headers.get("Authorization", "").partition(" ")
+            if settings.access_accounts or scheme.lower() != "bearer":
+                raise HTTPException(403, "Local setup disabled.")
+            return {"subject": verify_subject(token, settings.oidc_client_id)}
+
     application.include_router(health_router, prefix=settings.api_v1_prefix)
     application.include_router(targets_router, prefix=settings.api_v1_prefix)
     application.include_router(authorizations_router, prefix=settings.api_v1_prefix)

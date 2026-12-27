@@ -1,5 +1,9 @@
 # Current Status
 
+## Google sign-in | 27 December 2026
+
+**Resume here.** Google Auth Platform and local Web client created. Follow docs/GOOGLE_LOGIN.md for the rebuild, owner verification and explicit role binding. Local access remains enabled. No real sign-in, production activation or live Docker rebuild confirmed. This implementation supports Google ID tokens only. Earlier OIDC status below is historical.
+
 ## Release follow-up | 27 December 2026
 
 **Resume here.** Baseline 8b68243 passed all three jobs in GitHub Actions run 52077486093 including both dashboard runs and disposable database restore. Confirm the new revision separately. The revised prompt supplies validation to the remediation step. Follow docs/AGENT_EVALUATION.md for batch review. No live Gemini score or human approval claimed.

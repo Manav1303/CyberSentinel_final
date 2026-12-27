@@ -49,7 +49,7 @@ def _local_dashboard(request: Request) -> bool:
 def require_access(request: Request) -> None:
     settings = get_settings()
     path = request.scope["route"].path
-    if path == settings.api_v1_prefix + "/health":
+    if path in {settings.api_v1_prefix + "/health", settings.api_v1_prefix + "/auth/google"}:
         return
     if not settings.access_accounts:
         if (
@@ -72,8 +72,13 @@ def require_access(request: Request) -> None:
         raise HTTPException(401, "Enter your access token.")
     digest = hashlib.sha256(token.encode()).hexdigest()
     account = next((a for a in settings.access_accounts if a.digest == digest), None)
+    if not account and any(a.google_sub for a in settings.access_accounts):
+        from app.core.google_login import verify_subject
+
+        subject = verify_subject(token, settings.oidc_client_id)
+        account = next((a for a in settings.access_accounts if a.google_sub == subject), None)
     if not account:
-        raise HTTPException(401, "Invalid access token.")
+        raise HTTPException(401, "Invalid or unapproved sign-in.")
     request.state.actor = account.name
     if account.role == "admin":
         return
