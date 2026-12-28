@@ -8,8 +8,12 @@ import offline_eval as ev
 STAGES = ("analysis", "validation", "risk", "remediation")
 
 
-def unpack(batch):
+def unpack(batch, *, holdout=False):
     cases = json.loads(ev.CASES.read_text(encoding="utf8"))["cases"]
+    if holdout:
+        if batch.get("prompt_version") != "review-v2":
+            raise ValueError("Expected review-v2")
+        cases = json.loads(ev.CASES.with_name("review_holdout.json").read_text(encoding="utf8"))
     rows = batch["cases"]
     if batch["model"] != "gemini-3.1-flash-lite" or set(rows) != {
         str(i) for i in range(1, len(cases) + 1)
@@ -29,13 +33,17 @@ def unpack(batch):
     return drafts
 
 
-def score_batch(path):
+def score_batch(path, *, holdout=False):
     """Run original rubric on unedited responses without recording human approval."""
     fixtures = json.loads(ev.CASES.read_text(encoding="utf8"))
+    if holdout:
+        fixtures["cases"] = json.loads(
+            ev.CASES.with_name("review_holdout.json").read_text(encoding="utf8")
+        )
     batch = json.loads(path.read_text(encoding="utf8"))
     results = {}
     with ev.tracing_context(enabled=False):
-        for _, draft in unpack(batch):
+        for _, draft in unpack(batch, holdout=holdout):
             case = fixtures["cases"][draft.case_id]
             refs = ev.retrieve(case, fixtures["documents"])
             results[draft.case_id] = ev.evaluate(case, ev.Replay(draft.responses), refs)
@@ -98,13 +106,14 @@ if __name__ == "__main__":
     parser.add_argument("path", type=Path)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--reviewer")
+    mode.add_argument("--holdout", action="store_true")
     mode.add_argument("--score", action="store_true")
     mode.add_argument("--compare", type=Path, metavar="BASELINE")
     args = parser.parse_args()
     if args.reviewer is not None:
         review_batch(args.path, args.reviewer)
     else:
-        results = score_batch(args.path)
+        results = score_batch(args.path, holdout=args.holdout)
         summarize(results)
         if args.compare:
             for change in compare(score_batch(args.compare), results):

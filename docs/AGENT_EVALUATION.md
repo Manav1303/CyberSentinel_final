@@ -1,5 +1,19 @@
 # Offline agent evaluation
 
+## Independent reporting evaluation
+
+The revised prompt passed 12/12 on the original cases, up from 6/12. The separate 12-case run has no score yet. Its first two attempts ended in HTTP 503 and a read timeout.
+
+Use cloud/review_holdout.ipynb on hosted Colab CPU with billing disabled and a confirmed budget of up to four requests. Keep the runtime connected. If a request fails, check the last completed stage before authorizing another run. Only this notebook version saves checkpoints. In the same runtime it reuses completed stages when the model and prompt match. A runtime reset loses those files. Download the existing export if present.
+
+From backend, score the private download without recording human judgments.
+
+```powershell
+.\.venv\Scripts\python.exe review_batch.py "$env:USERPROFILE\Downloads\synthetic-review-holdout-v1.json" --holdout
+```
+
+Report all five stage counts and the number of complete cases. Keep the rubric fixed. Once used for prompt changes these cases become regression tests. Keep exports and checkpoint files out of Git.
+
 Run from backend in Windows PowerShell with the project virtual environment.
 
 ```powershell

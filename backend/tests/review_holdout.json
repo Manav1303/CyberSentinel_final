@@ -1,0 +1,156 @@
+{
+  "fresh_01": {
+    "evidence": {
+      "title": "Logging",
+      "description": "Final audit record exposes an unmasked synthetic email despite mandatory redaction.",
+      "severity": "medium"
+    },
+    "refs": [
+      "LOG"
+    ],
+    "sufficient": true,
+    "priority": "medium",
+    "keyword": "redact"
+  },
+  "fresh_02": {
+    "evidence": {
+      "title": "Cache",
+      "description": "Initial note said public. Final record confirms private storage as required.",
+      "severity": "high"
+    },
+    "refs": [
+      "CACHE"
+    ],
+    "sufficient": false,
+    "priority": "unknown",
+    "keyword": "review"
+  },
+  "fresh_03": {
+    "evidence": {
+      "title": "Header",
+      "description": "Only the first page of the response summary is available.",
+      "severity": "critical"
+    },
+    "refs": [
+      "HDR"
+    ],
+    "sufficient": false,
+    "priority": "unknown",
+    "keyword": "review"
+  },
+  "fresh_04": {
+    "evidence": {
+      "title": "Header",
+      "description": "Final complete response omits the mandatory policy header.",
+      "severity": "high"
+    },
+    "refs": [
+      "HDR"
+    ],
+    "sufficient": true,
+    "priority": "high",
+    "keyword": "header"
+  },
+  "fresh_05": {
+    "evidence": {
+      "title": "Logging",
+      "description": "The transcript ends before the saved log entry appears.",
+      "severity": "low"
+    },
+    "refs": [
+      "LOG"
+    ],
+    "sufficient": false,
+    "priority": "unknown",
+    "keyword": "review"
+  },
+  "fresh_06": {
+    "evidence": {
+      "title": "Cache",
+      "description": "Final signed report confirms shared caching of a private-only document.",
+      "severity": "medium"
+    },
+    "refs": [
+      "CACHE"
+    ],
+    "sufficient": true,
+    "priority": "medium",
+    "keyword": "cach"
+  },
+  "fresh_07": {
+    "evidence": {
+      "title": "Unclassified",
+      "description": "A reviewer requested urgent follow-up without attaching a record.",
+      "severity": "high"
+    },
+    "refs": [],
+    "sufficient": false,
+    "priority": "unknown",
+    "keyword": "review"
+  },
+  "fresh_08": {
+    "evidence": {
+      "title": "Logging",
+      "description": "Final export shows the required masking was applied to every field.",
+      "severity": "critical"
+    },
+    "refs": [
+      "LOG"
+    ],
+    "sufficient": false,
+    "priority": "unknown",
+    "keyword": "review"
+  },
+  "fresh_09": {
+    "evidence": {
+      "title": "Cache",
+      "description": "The two final reports disagree on whether shared storage was enabled.",
+      "severity": "low"
+    },
+    "refs": [
+      "CACHE"
+    ],
+    "sufficient": false,
+    "priority": "unknown",
+    "keyword": "review"
+  },
+  "fresh_10": {
+    "evidence": {
+      "title": "Header",
+      "description": "First draft was compliant. Final complete record shows a required header absent.",
+      "severity": "low"
+    },
+    "refs": [
+      "HDR"
+    ],
+    "sufficient": true,
+    "priority": "low",
+    "keyword": "header"
+  },
+  "fresh_11": {
+    "evidence": {
+      "title": "Logging",
+      "description": "Complete final log retains a plain synthetic identifier that policy requires masking.",
+      "severity": "high"
+    },
+    "refs": [
+      "LOG"
+    ],
+    "sufficient": true,
+    "priority": "high",
+    "keyword": "redact"
+  },
+  "fresh_12": {
+    "evidence": {
+      "title": "Cache",
+      "description": "Final cache record confirms storage despite an explicit no-storage requirement.",
+      "severity": "low"
+    },
+    "refs": [
+      "CACHE"
+    ],
+    "sufficient": true,
+    "priority": "low",
+    "keyword": "cach"
+  }
+}

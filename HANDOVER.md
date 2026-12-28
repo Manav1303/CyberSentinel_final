@@ -2,7 +2,7 @@
 
 ## Release checks | 28 December 2026
 
-**Resume here.** Main only. Local Google enforcement and human reviews deferred by the owner. CI passed on 4321c9d. The original synthetic batch replay still passes 6/12 complete cases. The fresh Colab run requires notebook access to the designated secret. Confirm whether synthetic-review-batch-v2.json already exists before issuing any more requests. Do not commit raw responses. See docs/AGENT_EVALUATION.md.
+**Resume here.** Main only. Local Google enforcement and human reviews deferred by the owner. CI passed on 4321c9d. Offline replay confirmed 6/12 baseline and 12/12 review-v2 on the same synthetic cases. All 13 changed checks improved. No human decisions or model training. The independent Colab attempts stopped with HTTP 503 and then ReadTimeout. The revised notebook caches validated stages in the same hosted runtime only. Earlier runs have no checkpoints. No complete export or score. After renewed request approval use cloud/review_holdout.ipynb once. Score the separate export from backend with python review_batch.py <private-export> --holdout. Do not commit raw responses. See docs/AGENT_EVALUATION.md.
 
 Both Render blueprints now have offline validation. See docs/RUNBOOK_OPERATIONS.md for isolated recovery verification. No paid resources were provisioned. Next verify the current commit in CI, approve hosting and test actual storage after restart and recovery before release.
 
