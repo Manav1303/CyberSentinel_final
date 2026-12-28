@@ -365,6 +365,9 @@ def test_roles_and_remediation_history(
     client.headers["Authorization"] = "Bearer invalid"
     assert client.get(url).status_code == 401
     client.headers["Authorization"] = "Bearer fixture"
+    assert client.get("/api/v1/auth/session").json() == {
+        "actor": "Reviewer", "role": "reviewer", "method": "token"
+    }
     assert client.get(url).status_code == 200
     assert client.get("/api/v1/knowledge/documents").status_code == 403
     assert client.get("/api/v1/scans/example/evidence").status_code == 403
@@ -391,6 +394,7 @@ def test_roles_and_remediation_history(
     assert client.get(url).json()["status"] == "open"
     assert client.get(url + "/history").json()[0]["reason"] == "Further review"
     client.headers["Authorization"] = "Bearer owner"
+    assert client.get("/api/v1/auth/session").json()["role"] == "admin"
     assert client.get("/api/v1/scans/example/evidence").status_code == 200
 
 
@@ -523,6 +527,10 @@ def test_google_login_scope(client, monkeypatch):
     monkeypatch.setattr(settings, "app_env", "development")
     monkeypatch.setattr(settings, "access_accounts", [])
     url = "/api/v1/auth/google"
+    session = "/api/v1/auth/session"
+    assert client.get(session).json() == {
+        "actor": "local-owner", "role": "admin", "method": "local"
+    }
     assert client.get(url).json()["setup"]
     claims = {"aud": cid, "sub": "1234"}
 
@@ -542,11 +550,16 @@ def test_google_login_scope(client, monkeypatch):
     assert client.get(url).json() == {"client_id": cid, "setup": False, "manual": False}
     assert client.get("/api/v1/findings").status_code == 200
     assert client.post("/api/v1/reports", json={}).status_code == 403
+    identity = client.get(session)
+    assert identity.headers["cache-control"] == "no-store"
+    assert identity.json() == {"actor": "Test", "role": "reviewer", "method": "google"}
     claims["sub"] = "9876"
+    assert client.get(session).status_code == 401
     assert client.get("/api/v1/findings").status_code == 401
     claims.update(sub="1234", aud="another-client")
     assert client.get("/api/v1/findings").status_code == 401
     client.headers["Authorization"] = "Bearer bad.id.token"
     assert client.get("/api/v1/findings").status_code == 401
     client.headers.pop("Authorization")
+    assert client.get(session).status_code == 401
     assert client.get("/api/v1/findings").status_code == 401

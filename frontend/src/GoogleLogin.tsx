@@ -14,6 +14,7 @@ function identity() {
 export function GoogleLogin({ onLogin, setManual }: { onLogin: (token: string) => void; setManual: (enabled: boolean) => void }) {
   const [config, setConfig] = useState<Config>();
   const [opening, setOpening] = useState(false);
+  const [subjectId, setSubjectId] = useState("");
   const [message, setMessage] = useState("");
   const slot = useRef<HTMLDivElement>(null);
   const login = useRef(onLogin);
@@ -46,11 +47,15 @@ export function GoogleLogin({ onLogin, setManual }: { onLogin: (token: string) =
       gis.initialize({ client_id, callback: async ({ credential }) => {
         if (!slot.current || !credential) return;
         if (!config.setup) return login.current(credential);
+        setSubjectId("");
+        setMessage("Checking Google identity...");
         try {
           const { subject } = await apiRequest<{subject: string}>("/api/v1/auth/google/subject", {
             method: "POST", headers: { Authorization: "Bearer " + credential },
           });
-          setMessage("Verified Google subject for local setup: " + subject + ". Local access remains enabled.");
+          if (!/^[0-9]{1,255}$/.test(subject)) throw new Error("Invalid identity");
+          setSubjectId(subject);
+          setMessage("Google account verified. Local access remains enabled.");
         } catch {
           setMessage("Google verification failed. Check the configured client and origin.");
         }
@@ -69,6 +74,18 @@ export function GoogleLogin({ onLogin, setManual }: { onLogin: (token: string) =
     {!opening && <button type="button" className="rounded border border-sky-700 px-3 py-2 text-sky-200"
       onClick={start}>{config.setup ? "Verify Google account" : "Google sign-in"}</button>}
     <div ref={slot} />
+    {subjectId && <details className="mt-2 rounded border border-zinc-700 p-2">
+      <summary className="cursor-pointer text-sky-200">Owner setup</summary>
+      <p className="my-2">Only for the first owner. Save this line in your private .env file and recreate the backend. Existing accounts must be preserved.</p>
+      <textarea aria-label="Owner configuration" readOnly rows={4}
+        className="w-full break-all rounded bg-zinc-950 p-2 font-mono"
+        onFocus={event => event.currentTarget.select()}
+        value={`ACCESS_ACCOUNTS='${JSON.stringify([{ name: "Owner", role: "admin", google_sub: subjectId }])}'`} />
+      <button type="button" className="mt-1 underline" onClick={() => {
+        setSubjectId("");
+        setMessage("");
+      }}>Clear verified identity</button>
+    </details>}
     {message && <p role="status" className="mt-2 break-words">{message}</p>}
   </div>;
 }

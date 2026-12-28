@@ -6,6 +6,7 @@ from fastapi import HTTPException, Request
 from app.core.config import get_settings
 
 REVIEW_READS = {
+    "/auth/session",
     "/targets",
     "/targets/{target_id}",
     "/scanners",
@@ -64,6 +65,8 @@ def require_access(request: Request) -> None:
                 )
             )
         ):
+            request.state.role = "admin"
+            request.state.method = "local"
             request.state.actor = "local-owner"
             return
         raise HTTPException(403, "Access accounts required outside local development.")
@@ -79,6 +82,8 @@ def require_access(request: Request) -> None:
         account = next((a for a in settings.access_accounts if a.google_sub == subject), None)
     if not account:
         raise HTTPException(401, "Invalid or unapproved sign-in.")
+    request.state.role = account.role
+    request.state.method = "google" if account.google_sub else "token"
     request.state.actor = account.name
     if account.role == "admin":
         return

@@ -1,5 +1,11 @@
 # CyberSentinel handoff
 
+## Session and role management | 27 December 2026
+
+**Resume here.** Rebuild frontend and backend together. GET /api/v1/auth/session reports the caller's actor, role and login method after access checks. The dashboard hides administrator actions for reviewers and clears the in-memory credential at sign-out. Local owner setup only prepares a configuration line after Google verification. It never writes account permissions. Verify a real sign-in and bind the owner using docs/GOOGLE_LOGIN.md before shared use.
+
+The prior commit 27b7712 is running with local setup enabled. GitHub run 52081536605 failed during monitoring. Job log access returned 403. New CI separates container startup from readiness and metric checks. Verify the next hosted run. Local Docker API access remains denied.
+
 ## Google sign-in | 27 December 2026
 
 **Resume here.** Google Auth Platform and local Web client created. Follow docs/GOOGLE_LOGIN.md for the rebuild, owner verification and explicit role binding. Local access remains enabled. No real sign-in, production activation or live Docker rebuild confirmed. This implementation supports Google ID tokens only. Earlier OIDC status below is historical.

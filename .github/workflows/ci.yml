@@ -89,17 +89,26 @@ jobs:
           fi
       - name: Test dashboard twice
         run: ./node_modules/.bin/playwright test e2e/smoke.spec.ts --repeat-each=2 --workers=1 --reporter=list
-      - name: Verify the monitoring profile
+      - name: Test monitoring readiness
+        working-directory: .
+        run: python3 -m unittest discover -s monitoring -p test_monitoring.py
+      - name: Start the monitoring profile
         working-directory: .
         env:
           LOCAL_DOCKER_DASHBOARD: "true"
         run: |
           docker compose --profile monitoring up -d --no-deps prometheus grafana
+      - name: Verify Grafana and Prometheus data
+        working-directory: .
+        run: |
+          for endpoint in http://127.0.0.1:3001/api/health http://127.0.0.1:9090/-/ready; do
+            curl --max-time 5 --retry 15 --retry-all-errors --retry-delay 2 -fsS "$endpoint" -o /dev/null
+          done
           python3 monitoring/check_monitoring.py
       - name: Show container status after a failure
         if: failure()
         working-directory: .
-        run: docker compose ps -a
+        run: docker compose --profile monitoring ps -a
 
   frontend-image:
     runs-on: ubuntu-latest

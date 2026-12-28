@@ -234,6 +234,9 @@ export default function App() {
   // Path B: Written Permission Draft state
   const [permissionDraft, setPermissionDraft] = useState<PermissionRequestDraft | null>(null);
 
+  const [session, setSession] = useState<{
+    actor: string; role: "admin" | "reviewer"; method: "google" | "token" | "local";
+  } | null>(null);
   const [access, setAccess] = useState<AccessState>("checking");
   const [databaseDown, setDatabaseDown] = useState(false);
   const requestId = useRef(0);
@@ -253,6 +256,8 @@ export default function App() {
         setDatabaseDown(h.database !== "connected");
         throw new Error("Service health check failed.");
       }
+      const identity = await apiRequest<NonNullable<typeof session>>("/api/v1/auth/session");
+      if (current !== requestId.current) return;
       const t = await apiRequest<TargetItem[]>("/api/v1/targets");
       if (current !== requestId.current) return;
       const [sc, sj, f, rep, disc, logs, runs, auths, cat] = await Promise.all([
@@ -267,6 +272,7 @@ export default function App() {
         apiRequest<AttackFamilyItem[]>("/api/v1/catalog/tests"),
       ]);
       if (current !== requestId.current) return;
+      setSession(identity);
       setAccess("ready");
       setTargets(t);
       setScanners(sc);
@@ -283,6 +289,7 @@ export default function App() {
       const status = err instanceof ApiError ? err.status : undefined;
       if (!checked) setDatabaseDown(status === 503);
       const state = accessFailure(status, submitted);
+      setSession(null);
       setAccess(state);
       setNotice(null);
       if (status === 401) setAccessToken("");
@@ -534,6 +541,7 @@ export default function App() {
     [targets],
   );
   const ready = access === "ready";
+  const canManage = ready && session?.role === "admin";
   const signIn = access === "signed-out" || access === "invalid";
   const isHealthy = health?.status === "ok" && health?.database === "connected";
   const pageTitle = navItems.find((n) => n.id === tab)?.label ?? "Dashboard";
@@ -624,12 +632,30 @@ export default function App() {
               {loading ? "Syncing..." : "Refresh"}
             </button>
             {hasAccessToken() && (
-              <button className="text-xs text-zinc-300" onClick={() => window.location.reload()}>
-                Clear session
+              <button type="button" className="min-h-10 px-2 text-xs text-zinc-300" onClick={() => {
+                ++requestId.current;
+                setAccessToken("");
+                setSession(null);
+                setAccess("signed-out");
+                window.location.reload();
+              }}>
+                Sign out
               </button>
             )}
           </div>
         </header>
+        {ready && session && (
+          <div aria-label="Account access" role="group"
+            className="flex flex-wrap items-center gap-2 border-b border-zinc-800 px-4 py-2 text-xs text-zinc-300 sm:px-6">
+            <span className="max-w-full truncate font-medium text-white">{session.actor}</span>
+            <span className="rounded bg-sky-400/10 px-2 py-1 text-sky-200">
+              {canManage ? "Administrator" : "Reviewer"}
+            </span>
+            <span>{session.method === "local" ? "Local development" :
+              session.method === "google" ? "Google" : "Access token"}</span>
+            {!canManage && <span className="text-zinc-400">You can review findings, update their status and download reports.</span>}
+          </div>
+        )}
 
         <nav aria-label="Mobile navigation" className="flex gap-2 overflow-x-auto border-b border-zinc-800 bg-[#17181c] px-3 py-2 md:hidden">
           {navItems.map(item => (
@@ -919,7 +945,7 @@ export default function App() {
 
           {tab === "targets" && (
             <div className="space-y-4">
-              <form
+              {canManage && <form
                 onSubmit={(e) => void handleCreateTarget(e)}
                 className="grid gap-3 rounded-xl border border-[#2a2c32] bg-[#1c1d22] p-5 sm:grid-cols-5"
               >
@@ -951,7 +977,7 @@ export default function App() {
                 >
                   Register Target
                 </button>
-              </form>
+              </form>}
 
               <DataTable
                 headers={["Canonical URL", "Organization", "Mode", "Status", "Actions"]}
@@ -969,6 +995,7 @@ export default function App() {
                         onClick={() => { setViewId(t.id); setTab("findings"); }}>
                         View findings &amp; reports
                       </button>
+                      {canManage && <>
                       {t.status === "passive_only" && (
                         <button
                           type="button"
@@ -997,6 +1024,7 @@ export default function App() {
                       >
                         {generating === t.id ? "Generating PDF..." : "Generate PDF"}
                       </button>
+                      </>}
                     </td>
                   </tr>
                 ))}
@@ -1041,7 +1069,7 @@ export default function App() {
                 </section>
               )}
 
-              <div className="grid gap-4 lg:grid-cols-2">
+              {canManage && <div className="grid gap-4 lg:grid-cols-2">
                 {/* Path A: Grant Authorization / Record VDP Scope */}
                 <form
                   onSubmit={(e) => void handleGrantAuthorization(e)}
@@ -1186,7 +1214,7 @@ export default function App() {
                     </div>
                   )}
                 </form>
-              </div>
+              </div>}
 
               <DataTable
                 headers={["Evidence Ref", "Verified By", "Status", "Expires", "Actions"]}
@@ -1204,7 +1232,7 @@ export default function App() {
                       {new Date(a.expires_at).toLocaleDateString()}
                     </td>
                     <td className="px-4 py-3">
-                      {a.status === "active" && (
+                      {canManage && a.status === "active" && (
                         <button
                           type="button"
                           onClick={() => void handleRevokeAuthorization(a.id)}
@@ -1404,7 +1432,7 @@ export default function App() {
                       >
                         Copy Draft
                       </button>
-                      {d.status === "draft" && (
+                      {canManage && d.status === "draft" && (
                         <button
                           type="button"
                           onClick={() => void handleDisclosureAction(d.id, "approve")}
@@ -1413,7 +1441,7 @@ export default function App() {
                           Approve
                         </button>
                       )}
-                      {d.status === "approved" && (
+                      {canManage && d.status === "approved" && (
                         <button
                           type="button"
                           onClick={() => void handleDisclosureAction(d.id, "send")}
@@ -1422,7 +1450,7 @@ export default function App() {
                           Mark Sent
                         </button>
                       )}
-                      {d.status === "sent" && (
+                      {canManage && d.status === "sent" && (
                         <button
                           type="button"
                           onClick={() => void handleDisclosureAction(d.id, "acknowledge")}

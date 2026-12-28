@@ -10,3 +10,6 @@ The local Web client allows http://127.0.0.1:5173 and http://localhost:5173. Use
    ```
 3. Run `docker compose up -d --force-recreate backend` and reload. Confirm that signed-out requests fail, your approved account works and unlisted identities are denied. Only enroll identities you have independently verified. Existing digest accounts remain supported as separate entries. Keep service monitoring access separate and verify metrics after enabling authentication.
 4. For any other host register its exact HTTPS origin with Google and configure CORS_ORIGINS. Keep the app in testing until shared access and monitoring are verified. Reloading clears the in-memory ID token. No refresh token is requested.
+
+After verification, expand Owner setup and select the generated ACCESS_ACCOUNTS line. Replace the empty entry in the private .env file only after confirming the intended owner. This preview never edits permissions. Use Clear verified identity to remove the displayed value. Do not share the generated line or commit it.
+The account bar identifies local development, token or Google access. Reviewers may read findings, update review status and download reports. The API enforces these permissions independently. Sign out clears the current dashboard tab and does not sign you out of Google.

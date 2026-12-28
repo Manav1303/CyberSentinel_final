@@ -1,5 +1,6 @@
 """Read-only health and dashboard data checks for the local monitoring profile."""
 import json
+from http.client import IncompleteRead
 from pathlib import Path
 from time import sleep
 from urllib.error import URLError
@@ -22,6 +23,8 @@ def check():
         raise ValueError("Expected six dashboard expressions")
     if read("http://127.0.0.1:3001/api/health")["database"] != "ok":
         raise RuntimeError("Grafana database unavailable")
+    if read("http://127.0.0.1:9090/api/v1/targets")["status"] != "success":
+        raise RuntimeError("Prometheus targets unavailable")
     for expr in sorted(queries):
         query = urlencode({"query": expr})
         result = read("http://127.0.0.1:9090/api/v1/query?" + query)
@@ -30,12 +33,18 @@ def check():
     print("Grafana database healthy. All six Prometheus expressions returned data.")
 
 
-if __name__ == "__main__":
-    for attempt in range(12):
+def wait_for_monitoring(attempts=12):
+    for attempt in range(attempts):
         try:
             check()
-            break
-        except (URLError, RuntimeError, TimeoutError):
-            if attempt == 11:
+            return
+        except (URLError, RuntimeError, TimeoutError, ConnectionError, IncompleteRead,
+                json.JSONDecodeError) as exc:
+            if attempt + 1 == attempts:
                 raise
+            print(f"Monitoring startup {attempt + 1}/{attempts}: {type(exc).__name__}", flush=True)
             sleep(5)
+
+
+if __name__ == "__main__":
+    wait_for_monitoring()

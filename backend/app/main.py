@@ -50,6 +50,15 @@ def create_app() -> FastAPI:
         response.headers["Referrer-Policy"] = "no-referrer"
         return response
 
+    @application.get(settings.api_v1_prefix + "/auth/session")
+    def session_identity(request: Request, response: Response):
+        response.headers["Cache-Control"] = "no-store"
+        return {
+            "actor": request.state.actor,
+            "role": request.state.role,
+            "method": request.state.method,
+        }
+
     @application.get(settings.api_v1_prefix + "/auth/google")
     def google_config():
         enabled = any(a.google_sub for a in settings.access_accounts)
