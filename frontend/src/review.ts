@@ -6,3 +6,11 @@ export function reviewChecks(evidence: string | null | undefined, refs: number, 
   checks.push("Record the expected outcome and the observed staging result before closure.");
   return checks;
 }
+
+export function proposalHold(evidence: string | null | undefined, sufficient: unknown) {
+  if (!evidence?.trim()) return "Link the original record before reviewing a proposed change.";
+  if (sufficient !== true) {
+    return "A developer must confirm the final observation before any change is proposed.";
+  }
+  return null;
+}

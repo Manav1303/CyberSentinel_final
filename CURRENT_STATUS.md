@@ -1,5 +1,13 @@
 # Current Status
 
+## AI review and reporting | 28 December 2026
+
+**Resume here.** Main only. Google verification succeeded and the owner explicitly deferred enforcement. Keep local development access. GitHub run 52291722138 passed all three jobs on dbca14e. Recheck CI for the next revision. Docker access was denied to this workspace.
+
+Original 12-case replay passed 6 complete cases. Validation and priority failed for contradiction, incomplete, early_sample and cache_conflict. Remediation missed incomplete, untrusted, early_sample, cache_conflict and final_log. The final log suggested masking but missed the rubric keyword. Keep the original rubric. Earlier independent-v3 files still show 14/16 remediation for v2 and 0/16 for v6. These historical results do not score the revised prompt.
+
+Run the revised cloud/review_batch.ipynb only on confirmed free-tier hosted Colab, then use the comparison and private review commands in docs/AGENT_EVALUATION.md. No new live score recorded here. Human coverage remains 0/12. Do not promote until reviewed and tested on unseen data. The UI now withholds suggested changes for unlinked or insufficient observations. Raw evaluation outputs stay unchanged. Production hosting, storage and recovery acceptance remain pending.
+
 ## Session and role management | 27 December 2026
 
 **Resume here.** Rebuild frontend and backend together. GET /api/v1/auth/session reports the caller's actor, role and login method after access checks. The dashboard hides administrator actions for reviewers and clears the in-memory credential at sign-out. Local owner setup only prepares a configuration line after Google verification. It never writes account permissions. Verify a real sign-in and bind the owner using docs/GOOGLE_LOGIN.md before shared use.

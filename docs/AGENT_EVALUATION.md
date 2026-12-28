@@ -75,3 +75,14 @@ python review_batch.py "$HOME/Downloads/synthetic-review-batch.json" --reviewer 
 python offline_eval.py --require-quality
 ```
 Judge the original proposal. Supply three y/n letters in order for actionability, evidence alignment and staging verification. Use skip if uncertain. Enter private feedback and type SAVE to record the judgment. Negative judgments are valid records and block readiness. A rerun skips saved cases from the same batch. The evaluator also checks original facts, evidence sufficiency, priority, references and wording. Keep all reviewer records local.
+
+## Compare the revised synthetic review prompt
+
+The 28 December revision keeps the original observation set and changes the instructions. It downloads synthetic-review-batch-v2.json so the original export stays intact. Score the two files on the same machine from backend using the project virtual environment.
+
+```powershell
+python review_batch.py "$HOME/Downloads/synthetic-review-batch.json" --score
+python review_batch.py "$HOME/Downloads/synthetic-review-batch-v2.json" --compare "$HOME/Downloads/synthetic-review-batch.json"
+```
+
+These commands never approve anything. They compare the unedited model responses and print case identifiers and stage changes. Examine the actual proposal before accepting a change. A wording difference can fail a keyword check even when the proposal is useful. The 12 cases informed prompt edits, so a rerun measures regression only. Use a separate unseen set before claiming generalization. For a formal review, choose one export and use --reviewer with that file. Never replace an existing approved record with a new output without separate review.

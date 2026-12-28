@@ -192,3 +192,51 @@ def test_review_batch(tmp_path, monkeypatch):
     del rows["1"]
     with pytest.raises(ValueError):
         batch.unpack(data)
+
+
+def test_batch_comparison_detects_regressions_and_rejects_drift():
+    import review_batch as batch
+
+    old = {"a": {"validation": False, "risk": True}}
+    new = {"a": {"validation": True, "risk": False}}
+    assert batch.compare(old, new) == [
+        ("a", "validation", "improved"), ("a", "risk", "regressed")
+    ]
+    with pytest.raises(ValueError):
+        batch.compare(old, {})
+    with pytest.raises(ValueError):
+        batch.compare(old, {"a": {"validation": True}})
+
+
+def test_notebook_to_offline_scoring_without_approval(tmp_path, monkeypatch):
+    import review_batch as batch
+
+    monkeypatch.setattr(ev, "REVIEW_HOME", tmp_path)
+    nb = ev.ROOT.parent / "cloud" / "review_batch.ipynb"
+    code = "".join(json.loads(nb.read_text(encoding="utf8"))["cells"][1]["source"])
+    # Exercise only the public observations and pure collector with an offline test double.
+    import ast
+
+    tree = ast.parse(code)
+    tree.body = [node for node in tree.body if isinstance(node, ast.Assign) or
+                 (isinstance(node, ast.FunctionDef) and node.name == "collect")]
+    scope = {"json": json}
+    exec(compile(tree, str(nb), "exec"), scope)
+    prompts = []
+
+    def mock(prompt):
+        prompts.append(prompt)
+        return {key: {"fixture": True} for key in scope["OBS"]}
+
+    result = scope["collect"](mock)
+    assert len(prompts) == 4
+    assert "intermediate" in prompts[1] and "expected staging" in prompts[3]
+    assert result["prompt_version"] == "review-v2"
+    path = tmp_path / "sample.json"
+    path.write_text(json.dumps(result))
+    scores = batch.score_batch(path)
+    assert len(scores) == 12
+    assert all(row["retrieval"] and not row["validation"] for row in scores.values())
+    assert not (tmp_path / "local_reviews").exists()
+    with pytest.raises(ValueError):
+        scope["collect"](lambda _: {})

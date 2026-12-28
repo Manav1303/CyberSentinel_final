@@ -1,5 +1,5 @@
 import { GoogleLogin } from "./GoogleLogin";
-import { reviewChecks } from "./review";
+import { proposalHold, reviewChecks } from "./review";
 import { selectRecords } from "./targetView";
 import { accessFailure, connectionLabel, type AccessState } from "./connection";
 import { Evaluation } from "./Evaluation";
@@ -1673,7 +1673,9 @@ function ProposalReview({ run }: { run?: AgentRunItem }) {
   if (!run) return <p className="mt-1 text-xs text-zinc-500">No completed AI review</p>;
   const review = run.analysis_output?.local_review;
   const evidence = run.observed_evidence;
-  const proposal = run.analysis_output?.ai_inference?.remediation_proposal;
+  const inference = run.analysis_output?.ai_inference;
+  const hold = proposalHold(evidence?.evidence_id, inference?.validation?.is_evidence_sufficient);
+  const proposal = inference?.remediation_proposal;
   const steps = proposal && typeof proposal === "object" && "steps" in proposal
     && Array.isArray(proposal.steps) ? proposal.steps.filter(
       (step): step is string => typeof step === "string" && !!step.trim()
@@ -1685,15 +1687,23 @@ function ProposalReview({ run }: { run?: AgentRunItem }) {
         <h4 className="font-semibold text-white">Recorded observation</h4>
         <p>{evidence?.title || "No title recorded"} &middot; Confidence: {evidence?.confidence ?? review?.confidence ?? "unknown"}</p>
         <p>Evidence ID: {evidence?.evidence_id || "Not linked"}</p>
-        <h4 className="font-semibold text-white">Review checklist</h4>
-        <ul className="list-disc pl-4 text-amber-200">
-          {reviewChecks(evidence?.evidence_id, review?.background?.length ?? 0, steps.length)
-            .map(check => <li key={check}>{check}</li>)}
-        </ul>
-        <h4 className="font-semibold text-white">AI suggestion</h4>
-        {steps.length ? <ol className="list-decimal pl-4">
-          {steps.map((step, i) => <li key={i}>{step}</li>)}
-        </ol> : <p>No structured steps recorded.</p>}
+        {hold ? (
+          <div className="rounded border border-amber-500/30 bg-amber-500/5 p-2 text-amber-200">
+            <h4 className="font-semibold">Evidence review required</h4>
+            <p>{hold}</p>
+            <p>Check for missing fields, conflicting records or an intermediate sample.</p>
+          </div>
+        ) : <>
+          <h4 className="font-semibold text-white">Review checklist</h4>
+          <ul className="list-disc pl-4 text-amber-200">
+            {reviewChecks(evidence?.evidence_id, review?.background?.length ?? 0, steps.length)
+              .map(check => <li key={check}>{check}</li>)}
+          </ul>
+          <h4 className="font-semibold text-white">AI suggestion</h4>
+          {steps.length ? <ol className="list-decimal pl-4">
+            {steps.map((step, i) => <li key={i}>{step}</li>)}
+          </ol> : <p>No structured steps recorded.</p>}
+        </>}
         <h4 className="font-semibold text-white">Background references</h4>
         {review?.background?.length ? review.background.map(ref => (
           <p key={ref.chunk_id}>{ref.title} ({ref.cwe}) &middot; {ref.source} {ref.version}</p>

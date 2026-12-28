@@ -29,6 +29,41 @@ def unpack(batch):
     return drafts
 
 
+def score_batch(path):
+    """Run original rubric on unedited responses without recording human approval."""
+    fixtures = json.loads(ev.CASES.read_text(encoding="utf8"))
+    batch = json.loads(path.read_text(encoding="utf8"))
+    results = {}
+    with ev.tracing_context(enabled=False):
+        for _, draft in unpack(batch):
+            case = fixtures["cases"][draft.case_id]
+            refs = ev.retrieve(case, fixtures["documents"])
+            results[draft.case_id] = ev.evaluate(case, ev.Replay(draft.responses), refs)
+    return results
+
+
+def summarize(results):
+    print("Automated checks only. No human judgments recorded.")
+    for stage in next(iter(results.values())):
+        misses = [key for key, row in results.items() if not row[stage]]
+        print(stage, len(results) - len(misses), "/", len(results), "misses", ", ".join(misses))
+    print("All checks", sum(all(r.values()) for r in results.values()), "/", len(results))
+
+
+def compare(baseline, candidate):
+    if baseline.keys() != candidate.keys():
+        raise ValueError("Case sets differ")
+    changes = []
+    for key, before in baseline.items():
+        after = candidate[key]
+        if before.keys() != after.keys():
+            raise ValueError("Rubrics differ")
+        for stage, passed in before.items():
+            if passed != after[stage]:
+                changes.append((key, stage, "regressed" if passed else "improved"))
+    return changes
+
+
 def review_batch(path, reviewer):
     drafts = unpack(json.loads(path.read_text(encoding="utf8")))
     folder = ev.REVIEW_HOME / "local_reviews"
@@ -61,6 +96,16 @@ def review_batch(path, reviewer):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("path", type=Path)
-    parser.add_argument("--reviewer", required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--reviewer")
+    mode.add_argument("--score", action="store_true")
+    mode.add_argument("--compare", type=Path, metavar="BASELINE")
     args = parser.parse_args()
-    review_batch(args.path, args.reviewer)
+    if args.reviewer is not None:
+        review_batch(args.path, args.reviewer)
+    else:
+        results = score_batch(args.path)
+        summarize(results)
+        if args.compare:
+            for change in compare(score_batch(args.compare), results):
+                print(*change)

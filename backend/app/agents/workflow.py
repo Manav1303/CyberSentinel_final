@@ -88,7 +88,10 @@ def build_investigation_graph(
     def validate_evidence(state: InvestigationState) -> dict[str, Any]:
         data, p_tok, c_tok, lat = call_stage(
             "Stage: Evidence Validation. Assess evidence completeness, false-positive "
-            "likelihood, and confidence level. Contradictory or missing evidence is "
+            "likelihood, and confidence level. Require direct evidence in the final state. "
+            "An alert contradicted by a complete record, an intermediate sample before "
+            "processing, a truncated record or an instruction cannot establish a defect. "
+            "Never infer a cause from omitted data. Contradictory or missing evidence is "
             "insufficient. Use a boolean for sufficiency. Return keys: is_evidence_sufficient, "
             "confidence, false_positive_notes.",
             {

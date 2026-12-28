@@ -117,7 +117,10 @@ export interface AgentRunItem {
       guidance: string;
       background: { chunk_id: string; source: string; version: string; title: string; cwe: string }[];
     };
-    ai_inference?: { remediation_proposal?: unknown };
+    ai_inference?: {
+        validation?: { is_evidence_sufficient?: unknown };
+        remediation_proposal?: unknown;
+      };
   };
   finding_id: string | null;
   provider: string;
