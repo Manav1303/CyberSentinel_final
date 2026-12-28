@@ -1,5 +1,11 @@
 # Current Status
 
+## Release checks | 28 December 2026
+
+**Resume here.** Main only. Local Google enforcement and human reviews deferred by the owner. CI passed on 4321c9d. The original synthetic batch replay still passes 6/12 complete cases. The fresh Colab run requires notebook access to the designated secret. Confirm whether synthetic-review-batch-v2.json already exists before issuing any more requests. Do not commit raw responses. See docs/AGENT_EVALUATION.md.
+
+Both Render blueprints now have offline validation. See docs/RUNBOOK_OPERATIONS.md for isolated recovery verification. No paid resources were provisioned. Next verify the current commit in CI, approve hosting and test actual storage after restart and recovery before release.
+
 ## AI review and reporting | 28 December 2026
 
 **Resume here.** Main only. Google verification succeeded and the owner explicitly deferred enforcement. Keep local development access. GitHub run 52291722138 passed all three jobs on dbca14e. Recheck CI for the next revision. Docker access was denied to this workspace.

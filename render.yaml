@@ -31,12 +31,13 @@ services:
           property: connectionString
       - key: REDIS_URL
         fromService:
-          type: redis
+          type: keyvalue
           name: cybersentinel-redis
           property: connectionString
 
   - type: web
     name: cybersentinel-web
+    healthCheckPath: /
     runtime: docker
     dockerfilePath: ./frontend/Dockerfile
     dockerContext: ./frontend
@@ -44,11 +45,13 @@ services:
       - key: VITE_API_BASE_URL
         sync: false
 
-  - type: redis
+  - type: keyvalue
     name: cybersentinel-redis
     plan: free
+    ipAllowList: []
     maxmemoryPolicy: noeviction
 
 databases:
   - name: cybersentinel-db
+    ipAllowList: []
     plan: free

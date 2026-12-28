@@ -50,3 +50,15 @@ docker compose --profile monitoring up -d --wait prometheus grafana
 ```
 
 Both UIDs should be nonzero. Open http://localhost:5173/ and wait for API & DB Online. Check http://localhost:9090/targets for the cybersentinel-api job. In http://localhost:3001/ open CyberSentinel - Overview & Security Metrics. After two scrape intervals compare the six panels with http://localhost:8000/metrics. The dashboard and data source are provisioned from read-only files under monitoring/.
+
+## Staging and recovery acceptance
+
+The root Render blueprint is for disposable tests. Use cloud/render-persistent.yaml only after approving the paid API and disk. Both definitions restrict inbound database and cache connections to the private network. Before deploying, check Render's plan and retention settings, set the explicit HTTPS dashboard origin and API base URL, and use private environment settings for access accounts and provider configuration. Keep local development access disabled in staging. Verify service-user write access to both storage paths with synthetic files, restart the service and verify the original PDF download. A disk on the service is not an independent backup.
+
+For a recovery drill, pause writes, record report and evidence counts independently, and capture the database and both directories at one consistent point. Retain a protected backup off the service. Restore to an isolated database and new paths. Use a read-only DATABASE_URL pointing at the restored database in the backend virtual environment. Substitute the recorded counts and restored paths below.
+
+```sh
+python verify_restore.py --reports /restore/reports --evidence /restore/evidence --expected-reports 1 --expected-evidence 1
+```
+
+A zero exit requires matching row counts, at least one record, valid file references and matching SHA-256 hashes. Evidence sizes are also checked. Investigate any mismatch before switching traffic. Verify authenticated downloads and role separation separately. The checker does not create backups or verify unreferenced files.

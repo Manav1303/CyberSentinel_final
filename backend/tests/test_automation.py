@@ -563,3 +563,52 @@ def test_google_login_scope(client, monkeypatch):
     client.headers.pop("Authorization")
     assert client.get(session).status_code == 401
     assert client.get("/api/v1/findings").status_code == 401
+
+
+def test_database_and_files_restore_together(client, db_session, tmp_path):
+    import hashlib
+    import shutil
+    import sqlite3
+
+    from app.models.entities import Report
+    from verify_restore import check_file, verify
+
+    target, finding = _seed_target_and_finding(db_session)
+    evidence = tmp_path / "evidence"
+    evidence.mkdir()
+    payload = b'{"synthetic":true}'
+    (evidence / "example.json").write_bytes(payload)
+    digest = hashlib.sha256(payload).hexdigest()
+    record = Evidence(scan_job_id=finding.scan_job_id, storage_reference="file://.evidence/example.json",
+                      sha256_hash=digest, byte_size=len(payload))
+    db_session.add(record)
+    db_session.flush()
+    finding.evidence_id = record.id
+    db_session.commit()
+    report = report_service.generate_target_report(db_session, target_id=target.id)
+    pdf = report_service.resolve_report_file_path(report)
+    copy = tmp_path / "restored"
+    copy.mkdir()
+    backup_db = copy / "snapshot.sqlite"
+    connection = sqlite3.connect(backup_db)
+    try:
+        db_session.connection().connection.driver_connection.backup(connection)
+    finally:
+        connection.close()
+    files = shutil.copytree(report_service.REPORTS_DIR, copy / "reports")
+    records = shutil.copytree(evidence, copy / "evidence")
+    restored = create_engine("sqlite:///" + backup_db.as_posix())
+    try:
+        with Session(restored) as db:
+            assert db.get(Finding, finding.id).evidence_id == record.id
+            assert verify(db, files, records) == {
+                Report.__tablename__: (1, 0), Evidence.__tablename__: (1, 0)
+            }
+            (records / "example.json").write_bytes(b"x" * len(payload))
+            assert verify(db, files, records)[Evidence.__tablename__] == (1, 1)
+            (files / pdf.name).unlink()
+            assert verify(db, files, records)[Report.__tablename__] == (1, 1)
+    finally:
+        restored.dispose()
+    assert not check_file(records, "file://.evidence/", "file://.evidence/../example.json", digest)
+    assert pdf.exists() and (evidence / "example.json").read_bytes() == payload
