@@ -1,5 +1,9 @@
 # Current Status
 
+## Shared login verification | 29 December 2026
+
+Local checks passed for staging and production settings with a simulated Google provider. Tests covered dashboard origin handling, signed-out requests, admin and reviewer identity mapping, unlisted identities and provider downtime. Local login policy is unchanged. Real hosted sign-in still requires the deployed origin, enrolled accounts and provider verification. The latest local run passed 27 focused tests and 100 dashboard/API reads with two matching PDF checksums. The largest per-route p95 was 38.48 ms. These timings apply to the running local build only.
+
 ## Recovery and monitoring | 29 December 2026
 
 Main only. The local rehearsal passed 24 backend checks and five monitoring tests. The live local check confirmed a fresh API scrape, both alert rules evaluated and all six series valid. The earlier local timing run checked 100 responses and two PDF checksums. These results do not certify production.
