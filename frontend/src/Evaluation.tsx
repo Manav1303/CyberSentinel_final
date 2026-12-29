@@ -1,8 +1,59 @@
 import { useRef, useState } from "react";
-import { parseReport, type Report } from "./report";
+import { compareReports, parseReport, type Report } from "./report";
 
 const rawMessage = "This file contains model responses. Export scores with review_batch.py before importing.";
 const invalidMessage = "The score file is incomplete or inconsistent. Check the dataset and prompt version.";
+
+function Comparison({current}: {current: Report}) {
+  const request = useRef(0);
+  const [comparison, setComparison] = useState<{
+    label: string;
+    result: ReturnType<typeof compareReports>;
+  }>();
+  const [error, setError] = useState("");
+
+  function reset() {
+    request.current++;
+    setComparison(undefined);
+    setError("");
+  }
+
+  async function load(file: File) {
+    reset();
+    const id = request.current;
+    try {
+      if (file.size > 32000) throw Error();
+      const text = await file.text();
+      if (id !== request.current) return;
+      if (JSON.parse(text)?.cases) throw Error();
+      const baseline = parseReport(text);
+      const result = compareReports(baseline, current);
+      setComparison({label: baseline.versions, result});
+    } catch {
+      if (id === request.current) setError("Choose a complete score file for the same dataset and rubric, up to 32 KB.");
+    }
+  }
+
+  const signed = (n: number) => n > 0 ? "+" + n : String(n);
+  return <details className="rounded-xl border border-zinc-800 p-4 text-sm">
+    <summary className="cursor-pointer font-semibold">Compare with a baseline</summary>
+    <p className="my-3 text-zinc-400">Choose an earlier score file for the same cases. Changes show the current result minus the baseline.</p>
+    <input type="file" aria-label="Choose baseline scores" accept=".json" className="max-w-full file:mr-3 file:rounded-lg file:bg-zinc-800 file:px-3 file:py-2 file:text-white"
+      onChange={e => {const file = e.target.files?.[0]; if (file) void load(file); e.target.value = "";}}/>
+    {(comparison || error) && <button type="button" onClick={reset} className="min-h-11 px-3 text-sky-300">Remove baseline</button>}
+    {error && <p role="alert" className="mt-2 text-rose-300">{error}</p>}
+    {comparison && <div role="status" className="mt-3 space-y-2">
+      <p className="text-zinc-400">Baseline · {comparison.label}</p>
+      <p>Complete cases {signed(comparison.result.caseDelta)} · Passing checks {signed(comparison.result.checkDelta)}</p>
+      {!comparison.result.changes.length && <p>No checks changed.</p>}
+      {comparison.result.changes.map(({stage, gained, lost}) => <div key={stage} className="border-t border-zinc-800 pt-2">
+        <h4 className="font-semibold capitalize">{stage}</h4>
+        {!!gained.length && <p className="break-words text-emerald-300">Now passing · {gained.join(", ")}</p>}
+        {!!lost.length && <p className="break-words text-amber-300">Now failing · {lost.join(", ")}</p>}
+      </div>)}
+    </div>}
+  </details>;
+}
 
 export function Evaluation() {
   const [report, setReport] = useState<Report>();
@@ -87,6 +138,7 @@ export function Evaluation() {
           </div>;
         })}
       </div>
+      {report.dataset && report.rubric && !report.missing.length && <Comparison key={request.current} current={report}/>}
       {report.reviews.length > 0 && <details className="rounded-lg border border-amber-500/30 p-3 text-sm text-amber-200">
         <summary className="cursor-pointer">Remediation review ({report.reviews.length})</summary>
         <ul className="mt-2 space-y-1">{report.reviews.map(reason => <li key={reason}>{reason}</li>)}</ul>

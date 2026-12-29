@@ -5,6 +5,8 @@ const holdout = Array.from({length: 24}, (_, i) => "H" + String(i + 1).padStart(
 const reviewStages = ["retrieval", ...stages] as const;
 type Row = Record<typeof stages[number], boolean> & { retrieval?: boolean };
 export type Report = {
+  dataset?: string;
+  rubric?: string;
   columns: readonly (keyof Row)[];
   completeCases: number;
   passed: number;
@@ -85,8 +87,30 @@ export function parseReport(text: string): Report {
     }
     return id + " — " + (reasons.join(", ") || "Cause unknown");
   });
-  return {columns, completeCases, passed, versions, reviews, ids, missing, checks: data.checks, timestamp: data.timestamp,
+  return {dataset:data.dataset, rubric:data.rubric_version,
+    columns, completeCases, passed, versions, reviews, ids, missing, checks: data.checks, timestamp: data.timestamp,
     provenance: typeof data.provenance === "string" ? data.provenance.slice(0,250) : undefined};
+}
+
+export function compareReports(baseline: Report, current: Report) {
+  if (!baseline.dataset || baseline.dataset !== current.dataset ||
+      !baseline.rubric || baseline.rubric !== current.rubric ||
+      baseline.missing.length || current.missing.length ||
+      baseline.ids.length !== current.ids.length ||
+      baseline.ids.some((id, i) => id !== current.ids[i]) ||
+      baseline.columns.join() !== current.columns.join()) {
+    throw new Error("Choose two complete reports with the same dataset and rubric.");
+  }
+  const changes = current.columns.map(stage => ({
+    stage,
+    gained: current.ids.filter(id => !baseline.checks[id][stage] && current.checks[id][stage]),
+    lost: current.ids.filter(id => baseline.checks[id][stage] && !current.checks[id][stage]),
+  }));
+  return {
+    caseDelta: current.completeCases - baseline.completeCases,
+    checkDelta: current.passed - baseline.passed,
+    changes: changes.filter(c => c.gained.length || c.lost.length),
+  };
 }
 
 function numbered(prefix: string) {

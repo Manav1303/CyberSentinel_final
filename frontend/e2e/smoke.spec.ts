@@ -90,6 +90,17 @@ test("five-stage review scores stay local and distinguish full cases from checks
   await selectFile(score);
   await expect(page.getByText("8/12 cases passed every check")).toBeVisible();
   await expect(page.getByText("56/60 checks passed")).toBeVisible();
+  await page.getByText("Compare with a baseline").click();
+  const baseline = structuredClone(score);
+  baseline.checks.fresh_01.retrieval = false;
+  const compare = page.getByLabel("Choose baseline scores");
+  await compare.setInputFiles({name:"baseline.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(baseline))});
+  await expect(page.getByText(/Complete cases \+1.*Passing checks \+1/)).toBeVisible();
+  await expect(page.getByText(/Now passing.*fresh_01/)).toBeVisible();
+  await compare.setInputFiles({name:"raw.json",mimeType:"application/json",buffer:Buffer.from('{"cases":{}}')});
+  await expect(page.getByText(/Choose a complete score file/)).toBeVisible();
+  await expect(page.getByText(/Now passing/)).toHaveCount(0);
+  await page.getByRole("button",{name:"Remove baseline"}).click();
   const table = page.getByRole("table",{name:"Checks by case and stage"});
   await expect(table.getByRole("rowheader")).toHaveCount(12);
   await page.getByLabel(/Show only cases needing review/).check();

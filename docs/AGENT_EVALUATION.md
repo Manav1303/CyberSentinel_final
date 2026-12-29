@@ -1,5 +1,18 @@
 # Offline agent evaluation
 
+## Compare two scores in the dashboard
+
+Import the newer score file first, then expand **Compare with a baseline** and
+choose the older score file. Both files stay in the browser. The comparison
+requires complete results with the same dataset, rubric, case IDs and stages.
+It lists newly passing and newly failing checks separately, even when the net
+change is zero. **Remove baseline** keeps the current score. **Clear results**
+removes both.
+
+The original and revised review scores on the same 12 cases gained six complete
+cases and 13 checks (four validation, four risk and five remediation). The separate
+holdout uses different observations and cannot be paired with these files.
+
 ## Recover a v3 Colab download
 
 Use the updated `cloud/review_independent.ipynb` in the same hosted runtime.

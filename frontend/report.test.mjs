@@ -2,7 +2,7 @@ import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {cases} from "./src/evalCases.ts";
-import {parseReport} from "./src/report.ts";
+import {compareReports, parseReport} from "./src/report.ts";
 
 const row = {analysis:true, validation:true, risk:true, remediation:false};
 const base = {model:"gemini-3.1-flash-lite",version:1,timestamp:"2026-12-24T00:00:00Z"};
@@ -170,4 +170,27 @@ test("stripping dataset metadata cannot silently drop a retrieval failure",()=>{
   delete data.prompt_version;
   data.checks.header.retrieval=false;
   assert.throws(()=>read(data));
+});
+
+test("comparison keeps regressions visible even with unchanged overall scores",()=>{
+  const earlier = reviewReport();
+  const later = reviewReport();
+  earlier.checks.fresh_01.retrieval=false;
+  later.checks.fresh_02.validation=false;
+  const result=compareReports(read(earlier),read(later));
+  assert.deepEqual(result,{
+    caseDelta:0,checkDelta:0,changes:[
+      {stage:"retrieval",gained:["fresh_01"],lost:[]},
+      {stage:"validation",gained:[],lost:["fresh_02"]},
+    ],
+  });
+  assert.deepEqual(compareReports(read(later),read(later)).changes,[]);
+});
+
+test("comparisons reject incomplete runs, mixed cohorts and changed rubrics",()=>{
+  const current=read(reviewReport());
+  assert.throws(()=>compareReports(read(partial),read(partial)));
+  assert.throws(()=>compareReports(read(reviewReport("review-independent","review-v3","independent_")),current));
+  assert.throws(()=>compareReports({...current,rubric:"v2"},current));
+  assert.throws(()=>compareReports({...current,ids:[...current.ids].reverse()},current));
 });
