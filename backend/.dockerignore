@@ -17,3 +17,14 @@ synthetic-review-*.json
 synthetic-review-*.tmp
 *.restore-manifest.json
 *.dump
+**/synthetic-review-*.json
+**/synthetic-review-*.tmp
+**/.review-holdout-*
+**/local_reviews
+**/local_scores
+**/*.restore-manifest.json
+**/*.dump
+**/.env
+**/.env.*
+**/*.pem
+**/*.key

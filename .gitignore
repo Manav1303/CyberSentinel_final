@@ -21,6 +21,10 @@ htmlcov/
 node_modules/
 frontend/dist/
 frontend/.vite/
+frontend/test-results/
+frontend/playwright-report/
+frontend/.release-test-results/
+frontend/.release-check/
 *.local
 
 # OS & Editors
@@ -39,10 +43,11 @@ backend/.evidence/
 backend/.reports/
 
 # Private offline agent reviews
-backend/local_reviews/
-backend/local_scores/
+local_reviews/
+local_scores/
 .review-holdout-v2/
 synthetic-review-batch*.json
+synthetic-review-batch*.tmp
 synthetic-review-holdout*.json
 synthetic-review-holdout*.tmp
 .review-holdout-v1/

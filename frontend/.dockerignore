@@ -6,3 +6,16 @@ e2e
 .release-check
 .release-test-results
 synthetic-review-*.json
+**/synthetic-review-*.json
+**/synthetic-review-*.tmp
+**/.review-holdout-*
+**/local_reviews
+**/local_scores
+**/*.restore-manifest.json
+**/*.dump
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+test-results
+playwright-report

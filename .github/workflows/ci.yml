@@ -53,7 +53,7 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
       - name: Check reports, access state and target filtering
-        run: node --experimental-strip-types --test report.test.mjs connection.test.mjs targetView.test.mjs review.test.mjs
+        run: node --experimental-strip-types --test report.test.mjs connection.test.mjs targetView.test.mjs review.test.mjs bundle.test.mjs
       - name: Build production bundle
         run: npm run build
       - name: Start dashboard with local API
