@@ -1,5 +1,18 @@
 # Offline agent evaluation
 
+## Recover a v3 Colab download
+
+Use the updated `cloud/review_independent.ipynb` in the same hosted runtime.
+Rerun the cell if the download was interrupted. A matching completed export is
+downloaded again. Four completed checkpoints can reconstruct a missing export.
+Neither path needs a key. If a request prompt appears, the runtime lacks some
+checkpoints. Cancel with an empty answer unless the remaining calls are approved.
+The count is based on files in this runtime. A timeout can consume quota even
+when no file was written. Losing the runtime can lose all checkpoints.
+
+If the existing export does not match, preserve it separately and check the
+notebook version. Never replace a previous score with simulated results.
+
 ## Import a private replay into Agent Evaluation
 
 From `backend`, use the offline scorer to create a new score file. The raw Colab

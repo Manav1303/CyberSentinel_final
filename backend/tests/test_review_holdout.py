@@ -85,6 +85,56 @@ def test_holdout_resume_without_duplicate_requests(tmp_path):
     assert not list(empty.iterdir())
 
 
+@pytest.mark.parametrize("completed", range(5))
+def test_independent_export_resume_and_redownload(tmp_path, completed):
+    notebook = rb.ev.CASES.parents[2] / "cloud" / "review_independent.ipynb"
+    source = "".join(json.loads(notebook.read_text(encoding="utf8"))["cells"][-1]["source"])
+    namespace = {}
+    exec(source.removesuffix("run()"), namespace)
+    folder = tmp_path / ".review-holdout-v2"
+    folder.mkdir()
+    calls, downloads, confirmations, keys = [], [], [], []
+
+    def fake(key, prompt):
+        calls.append(prompt)
+        return {k: {"synthetic": True} for k in namespace["OBS"]}
+
+    def forbidden(*args):
+        pytest.fail("Unexpected request, confirmation or key read")
+
+    namespace["collect"](lambda prompt: fake(None, prompt), folder)
+    for stage in ("analysis", "validation", "risk", "remediation")[completed:]:
+        (folder / (stage + ".json")).unlink()
+    calls.clear()
+    export = namespace["export_batch"]
+    namespace["generate"] = forbidden
+    if completed < 4:
+        with pytest.raises(RuntimeError, match="Cancelled"):
+            export(tmp_path, lambda _: "", forbidden, forbidden)
+    namespace["generate"] = fake
+    export(tmp_path, lambda msg: confirmations.append(msg) or "FREE",
+           lambda name: keys.append(name) or "mock", downloads.append)
+    assert len(calls) == 4 - completed
+    assert len(keys) == len(confirmations) == int(completed < 4)
+    if confirmations:
+        assert f"Up to {4 - completed} Gemini requests" in confirmations[0]
+    namespace["generate"] = forbidden
+    export(tmp_path, forbidden, forbidden, downloads.append)
+    assert len(downloads) == 2 and downloads[0] == downloads[1]
+    path = tmp_path / "synthetic-review-holdout-v2.json"
+    data = json.loads(path.read_text())
+    assert len(rb.unpack(data, independent=True)) == 12
+    data["prompt_version"] = "review-v2"
+    path.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="Existing export"):
+        export(tmp_path, forbidden, forbidden, forbidden)
+    data["prompt_version"] = "review-v3"
+    del data["cases"]["12"]["risk"]
+    path.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="Existing export"):
+        export(tmp_path, forbidden, forbidden, forbidden)
+
+
 def test_independent_prompt_is_separate_and_does_not_send_labels():
     cases = rb.load_cases(independent=True)
     previous = rb.load_cases(holdout=True)
