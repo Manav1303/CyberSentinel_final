@@ -1,12 +1,15 @@
 # CyberSentinel
 
-**Current priority** - [Verify live API connectivity and dashboard operation](HANDOVER.md). [Original product audit](docs/PRODUCT_AUDIT.md)
+**Current priority** — [Verify the release candidate](HANDOVER.md). See the
+[release checklist](docs/RELEASE_CHECKLIST.md) and [operations runbook](docs/RUNBOOK_OPERATIONS.md).
 
 ### Review access
 
-Single-user development without accounts requires a loopback client. Keep this mode isolated from proxies. For a single-user Docker Desktop dashboard, set LOCAL_DOCKER_DASHBOARD=true and ACCESS_ACCOUNTS=[] in the private .env only. Keep port 8000 bound to 127.0.0.1. Local users and trusted bridge clients may have owner access. Disable this setting on shared machines. For shared use, configure ACCESS_ACCOUNTS on the backend as a JSON array of objects with name, role and digest. Each digest is the lowercase SHA-256 hex of a unique high-entropy bearer token. Keep tokens private. Use HTTPS for remote connections. Set APP_ENV to production outside development. Missing accounts then block application data.
+Single-user development without accounts requires a loopback client. Keep this mode isolated from proxies. For a single-user Docker Desktop dashboard, set LOCAL_DOCKER_DASHBOARD=true and ACCESS_ACCOUNTS=[] in the private .env only. Keep port 8000 bound to 127.0.0.1. Local users and trusted bridge clients may have owner access. Disable this setting on shared machines.
 
-The reviewer role can read dashboard records and reports and update finding status with a reason. The admin role has full API access including raw evidence. Roles span all targets. This is not tenant isolation or OIDC. The dashboard offers token entry when disconnected and keeps the token in memory until reload. Clear session before switching accounts.
+For shared deployments, configure ACCESS_ACCOUNTS with a name, role and exactly one identity per account. Use a verified google_sub for [Google sign-in](docs/GOOGLE_LOGIN.md) or the lowercase SHA-256 digest of a unique high-entropy bearer token for manual access. Keep credentials private and use HTTPS. Follow the shared configuration check in the runbook before deployment.
+
+Reviewers can read dashboard records and reports and update finding status with a reason. Admins have full API access including raw evidence. Roles span all targets. Sign out before switching accounts.
 
 
 AI-powered website security intelligence, authorized vulnerability assessment, remediation, and responsible-disclosure platform.
@@ -25,18 +28,18 @@ No agent, LLM, scheduler, or scanner may bypass the authorization gateway. Publi
 
 ### Prerequisites
 - Python 3.11+
-- Node.js 20+ & npm
+- Node.js 22.6+ and npm for the TypeScript test commands
 - Docker Desktop (for PostgreSQL 16 and Redis 7)
 
 ### 1. Environment Configuration
 ```powershell
-Copy-Item .env.example .env
+if (-not (Test-Path -LiteralPath .env)) { Copy-Item .env.example .env }
 ```
 Review `.env` if you need custom local ports or credentials. Never commit `.env`.
 
 ### 2. Start Infrastructure (PostgreSQL & Redis)
 ```powershell
-docker compose up -d
+docker compose up -d --wait postgres redis
 docker compose ps
 ```
 
@@ -54,24 +57,29 @@ Set-Location backend
 ```
 
 ### 4. Frontend Setup
+Leave the API running. Open a second terminal at the repository root.
 ```powershell
 Set-Location frontend
-npm install
+npm ci
 npm run dev
 ```
 Open `http://localhost:5173` in your browser to verify live connectivity to `GET /api/v1/health`.
 
 ### 5. Verification Commands
+Open another terminal at the repository root. Use the same Node.js major version as CI.
 ```powershell
 # Backend tests & lint
-Set-Location backend
+Push-Location backend
 .\.venv\Scripts\pytest.exe
 .\.venv\Scripts\ruff.exe check .
+Pop-Location
 
 # Frontend typecheck & production build
-Set-Location frontend
+Push-Location frontend
 npm run typecheck
+node --experimental-strip-types --test report.test.mjs connection.test.mjs targetView.test.mjs review.test.mjs bundle.test.mjs
 npm run build
+Pop-Location
 ```
 
 ---

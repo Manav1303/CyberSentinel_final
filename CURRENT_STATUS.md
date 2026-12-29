@@ -1,5 +1,13 @@
 # Current Status
 
+## Release candidate | 29 December 2026
+
+Start with the release checklist in docs/RELEASE_CHECKLIST.md. The code checkpoint is aefbd89. The latest documentation accompanies it. Confirm GitHub main and CI before rebuilding. Use the revision check in docs/RUNBOOK_OPERATIONS.md on both images. A healthy development API does not identify the deployed revision.
+
+The offline checks passed for recovery, score comparisons, configuration and packaging. Two clean frontend builds passed. Browser verification of the new comparison controls and extended stability testing were interrupted by a telemetry restriction. Docker access was denied. Hosted Google sign-in, PostgreSQL recovery, live performance and rollback remain unverified.
+
+For independent review v3 use cloud/review_independent.ipynb from the published checkpoint. See docs/AGENT_EVALUATION.md for recovery and scoring. No real v3 export was found. Prior request allocations are spent. Do not make new calls without authorization or promote mock results. Human review remains deferred.
+
 ## Recovery verification | 29 December 2026
 
 Confirmed GitHub main at 05bf657. The subsequent monitoring and recovery commits are local. The focused release, storage and recovery suite passed 39 tests with synthetic data. The independent SQLite copy passed with 202 files, failed after a same-size change beyond the first 100 rows and passed after repair. See docs/RUNBOOK_OPERATIONS.md.
