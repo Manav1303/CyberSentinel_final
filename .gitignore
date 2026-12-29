@@ -44,3 +44,5 @@ synthetic-review-batch*.json
 synthetic-review-holdout*.json
 synthetic-review-holdout*.tmp
 .review-holdout-v1/
+*.restore-manifest.json
+*.dump

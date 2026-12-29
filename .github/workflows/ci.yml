@@ -64,8 +64,19 @@ jobs:
           for service in backend frontend; do
             docker compose exec -T "$service" sh -ec 'test "$(id -u)" -ne 0'
           done
+          docker compose exec -T backend python verify_restore.py --help
           curl -fsS http://127.0.0.1:8000/api/v1/health
           curl -fsS http://127.0.0.1:8000/api/v1/targets -o /dev/null
+      - name: Verify both file volumes across backend replacement
+        working-directory: .
+        env:
+          LOCAL_DOCKER_DASHBOARD: "true"
+          VITE_API_BASE_URL: http://127.0.0.1:8000
+        run: |
+          marker=$(docker compose exec -T backend python verify_storage.py --prepare)
+          docker compose up -d --no-deps --force-recreate --wait --wait-timeout 120 backend
+          docker compose exec -T backend python verify_storage.py --confirm "$marker"
+          curl -fsS http://127.0.0.1:8000/api/v1/health
       - name: Measure served dashboard and API
         working-directory: .
         run: python3 monitoring/check_dashboard.py

@@ -12,14 +12,24 @@ To inspect current revision:
 ```
 
 ## 2. Backup & Restore (PostgreSQL)
-Backup:
+Run this example from the repository root against a local Compose database. Use a private backup directory outside the repository. Pause writes and capture both file volumes at the same point as the database. The database dump alone excludes PDFs and evidence. Keep the original database intact during the rehearsal.
+
 ```powershell
-docker exec cybersentinel-postgres pg_dump -U cybersentinel -Fc cybersentinel > backup_$(Get-Date -Format yyyyMMdd_HHmm).dump
+$stamp = Get-Date -Format yyyyMMdd_HHmmss
+$archive = Join-Path $HOME "cybersentinel-$stamp.dump"
+$isolated = "cs_restore_$stamp"
+if (Test-Path -LiteralPath $archive) { throw "Archive already exists" }
+docker compose exec -T postgres sh -ec 'umask 077 && pg_dump -U "$POSTGRES_USER" -Fc -f "$1" "$POSTGRES_DB"' sh "/tmp/$stamp.dump"
+if ($LASTEXITCODE) { throw "Dump failed" }
+docker compose cp "postgres:/tmp/$stamp.dump" $archive
+if ($LASTEXITCODE) { throw "Archive copy failed" }
+docker compose cp $archive "postgres:/tmp/verify-$stamp.dump"
+if ($LASTEXITCODE) { throw "Archive readback failed" }
+docker compose exec -T postgres sh -ec 'createdb -U "$POSTGRES_USER" "$1" && pg_restore --exit-on-error -U "$POSTGRES_USER" -d "$1" "$2"' sh $isolated "/tmp/verify-$stamp.dump"
+if ($LASTEXITCODE) { throw "Restore failed. Do not switch traffic." }
 ```
-Restore into a clean database:
-```powershell
-docker exec -i cybersentinel-postgres pg_restore -U cybersentinel -d cybersentinel --clean --if-exists < backup.dump
-```
+
+Use the isolated database name printed by `$isolated` for verification. Keep the durable archive in protected storage. After acceptance, remove the two temporary copies from the container under the retention policy. This procedure uses binary file copies and avoids PowerShell stream conversion.
 
 ## 3. Evidence & Report Retention
 - Raw scanner evidence (`backend/.evidence/`) and generated PDF reports (`backend/.reports/`) are gitignored and SHA-256 hashed in PostgreSQL.
@@ -51,14 +61,26 @@ docker compose --profile monitoring up -d --wait prometheus grafana
 
 Both UIDs should be nonzero. Open http://localhost:5173/ and wait for API & DB Online. Check http://localhost:9090/targets for the cybersentinel-api job. In http://localhost:3001/ open CyberSentinel - Overview & Security Metrics. After two scrape intervals compare the six panels with http://localhost:8000/metrics. The dashboard and data source are provisioned from read-only files under monitoring/.
 
+## File persistence check
+
+For an isolated staging replacement, set REPORTS_DIR and EVIDENCE_DIR to distinct absolute mount paths. Run `python verify_storage.py --prepare` inside the API service as its normal user. Save the printed UUID outside the container. Replace the staging instance with the same volume configuration, then run `python verify_storage.py --confirm RUN_ID` using that UUID. This verifies both small synthetic files before removing them. A missing or changed file fails the check. Do not repeat preparation to mask a failure. Running both commands without replacing the instance only checks reads and writes. The CI workflow performs a replacement on disposable Compose volumes.
+
+Set KILL_SWITCH_ACTIVE=true in the deployment environment during maintenance. Compose passes this setting and the JSON array CORS_ORIGINS to the API. Updating environment variables requires recreating the service. Confirm the effective settings before staging use.
+
 ## Staging and recovery acceptance
 
 The root Render blueprint is for disposable tests. Use cloud/render-persistent.yaml only after approving the paid API and disk. Both definitions restrict inbound database and cache connections to the private network. Before deploying, check Render's plan and retention settings, set the explicit HTTPS dashboard origin and API base URL, and use private environment settings for access accounts and provider configuration. Keep local development access disabled in staging. Verify service-user write access to both storage paths with synthetic files, restart the service and verify the original PDF download. A disk on the service is not an independent backup.
 
-For a recovery drill, pause writes, record report and evidence counts independently, and capture the database and both directories at one consistent point. Retain a protected backup off the service. Restore to an isolated database and new paths. Use a read-only DATABASE_URL pointing at the restored database in the backend virtual environment. Substitute the recorded counts and restored paths below.
+For a recovery drill, pause writes, record report and evidence counts independently, and capture the database and both directories at one consistent point. Retain a protected backup off the service. Restore to an isolated database and new paths. Run the following commands in separate processes from backend or from the built API image. Explicitly set DATABASE_URL to the appropriate read-only database in each process. Substitute the recorded counts and actual paths. Keep the source manifest separately in protected storage. It contains counts and a fingerprint only.
 
 ```sh
-python verify_restore.py --reports /restore/reports --evidence /restore/evidence --expected-reports 1 --expected-evidence 1
+# Source while writes are paused
+python verify_restore.py --reports /source/reports --evidence /source/evidence --expected-reports 1 --expected-evidence 1 --record-manifest /private/source.restore-manifest.json
+
+# After restoring the database and both file volumes in isolation
+python verify_restore.py --reports /restore/reports --evidence /restore/evidence --expected-reports 1 --expected-evidence 1 --check-manifest /private/source.restore-manifest.json
 ```
 
 A zero exit requires matching row counts, at least one record, valid file references and matching SHA-256 hashes. Evidence sizes are also checked. Investigate any mismatch before switching traffic. Verify authenticated downloads and role separation separately. The checker does not create backups or verify unreferenced files.
+
+The optional manifest comparison also checks record IDs, report target IDs, evidence job IDs, storage references, digests and evidence sizes. This detects a different internally consistent snapshot with the same counts. It covers only these inventory fields. It does not authenticate the manifest or validate other database tables. Never regenerate the source manifest from the restored copy.

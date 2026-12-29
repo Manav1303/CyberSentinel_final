@@ -44,7 +44,10 @@ services:
         condition: service_healthy
     environment:
       APP_ENV: ${APP_ENV:-development}
+      KILL_SWITCH_ACTIVE: ${KILL_SWITCH_ACTIVE:-false}
+      CORS_ORIGINS: '${CORS_ORIGINS:-["http://localhost:5173","http://127.0.0.1:5173"]}'
       REPORTS_DIR: /app/.reports
+      EVIDENCE_DIR: /app/.evidence
       LEGACY_REPORTS_DIR: /app/legacy-reports
       LOCAL_DOCKER_DASHBOARD: ${LOCAL_DOCKER_DASHBOARD:-false}
       ACCESS_ACCOUNTS: ${ACCESS_ACCOUNTS:-[]}

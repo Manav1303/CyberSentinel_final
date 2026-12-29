@@ -10,3 +10,8 @@ tests
 
 local_reviews
 offline_eval.py
+.review-holdout-v1
+synthetic-review-*.json
+synthetic-review-*.tmp
+*.restore-manifest.json
+*.dump

@@ -1,5 +1,11 @@
 # CyberSentinel handoff
 
+## Recovery and monitoring | 29 December 2026
+
+Main only. The local rehearsal passed 24 backend checks and five monitoring tests. The live local check confirmed a fresh API scrape, both alert rules evaluated and all six series valid. The earlier local timing run checked 100 responses and two PDF checksums. These results do not certify production.
+
+Next push the pending main commits and verify CI, including the new disposable backend replacement check. Direct Docker engine access was denied here. The two-process storage rehearsal used temporary folders without a container replacement. See docs/RUNBOOK_OPERATIONS.md for separate source and restored inventory checks. Paid hosting, production identity enforcement, live recovery and the independent Gemini score remain pending. Human reviews remain deferred.
+
 ## Release checks | 28 December 2026
 
 **Resume here.** Main only. Local Google enforcement and human reviews deferred by the owner. CI passed on 4321c9d. Offline replay confirmed 6/12 baseline and 12/12 review-v2 on the same synthetic cases. All 13 changed checks improved. No human decisions or model training. The independent Colab attempts stopped with HTTP 503 and then ReadTimeout. The revised notebook caches validated stages in the same hosted runtime only. Earlier runs have no checkpoints. No complete export or score. After renewed request approval use cloud/review_holdout.ipynb once. Score the separate export from backend with python review_batch.py <private-export> --holdout. Do not commit raw responses. See docs/AGENT_EVALUATION.md.

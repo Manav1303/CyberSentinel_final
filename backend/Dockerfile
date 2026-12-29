@@ -16,6 +16,7 @@ RUN useradd --create-home --shell /usr/sbin/nologin appuser \
 COPY --chown=appuser:appuser alembic.ini ./
 COPY --chown=appuser:appuser alembic ./alembic
 COPY --chown=appuser:appuser app ./app
+COPY --chown=appuser:appuser verify_restore.py verify_storage.py ./
 
 USER appuser
 EXPOSE 8000
