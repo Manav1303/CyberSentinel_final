@@ -61,6 +61,17 @@ docker compose --profile monitoring up -d --wait prometheus grafana
 
 Both UIDs should be nonzero. Open http://localhost:5173/ and wait for API & DB Online. Check http://localhost:9090/targets for the cybersentinel-api job. In http://localhost:3001/ open CyberSentinel - Overview & Security Metrics. After two scrape intervals compare the six panels with http://localhost:8000/metrics. The dashboard and data source are provisioned from read-only files under monitoring/.
 
+## Shared configuration check
+
+Inside the API service with the deployment environment injected, run
+`python verify_release.py --google --persistent` before directing traffic to it.
+Omit `--persistent` for disposable staging and omit `--google` for a token-only installation.
+The command ignores local dotenv files, prints no account data, and makes no network calls.
+It checks the shared access configuration, dashboard origin, maintenance switch, database
+and cache URL formats. The optional flags require a configured Google administrator and
+separate absolute storage paths. A passing result cannot confirm a real identity, remote
+connectivity or a mounted disk. Verify these independently before opening access.
+
 ## File persistence check
 
 For an isolated staging replacement, set REPORTS_DIR and EVIDENCE_DIR to distinct absolute mount paths. Run `python verify_storage.py --prepare` inside the API service as its normal user. Save the printed UUID outside the container. Replace the staging instance with the same volume configuration, then run `python verify_storage.py --confirm RUN_ID` using that UUID. This verifies both small synthetic files before removing them. A missing or changed file fails the check. Do not repeat preparation to mask a failure. Running both commands without replacing the instance only checks reads and writes. The CI workflow performs a replacement on disposable Compose volumes.

@@ -1,5 +1,11 @@
 # Current Status
 
+## Shared deployment checks | 29 December 2026
+
+The API image now includes a configuration check. See docs/RUNBOOK_OPERATIONS.md. Both Render templates passed with synthetic environment settings and rejected a missing administrator. This run passed 74 focused backend tests, 5 cloud tests, 5 monitoring tests and 21 frontend tests. The running local installation served 100 reads, matched two PDF checksums and returned six valid metric series. The highest route p95 was 36.46 ms.
+
+Pending external checks include publishing main, verifying CI and Docker replacement, running the review-v3 notebook with a new request allocation, and testing real sign-in, storage recovery and performance on an approved deployment. The new image has not been deployed. Human review remains deferred.
+
 ## Review v3 candidate | 29 December 2026
 
 The four review-v2 misses suggested checks without explicitly requesting a developer decision. The revised instructions ask for developer review of a specific missing or conflicting record and a final staging observation. The dashboard continues to withhold changes when evidence is insufficient. No model weights changed.

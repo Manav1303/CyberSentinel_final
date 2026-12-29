@@ -1,6 +1,11 @@
 """Offline checks for the two staging deployment options. No provider access."""
+import json
+import os
+import sys
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import yaml
 
@@ -8,6 +13,37 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class BlueprintTests(unittest.TestCase):
+    def test_release_configuration(self):
+        with patch.object(sys, "path", [str(ROOT / "backend"), *sys.path]):
+            from verify_release import check
+
+        for name in ("render.yaml", "cloud/render-persistent.yaml"):
+            with self.subTest(blueprint=name), TemporaryDirectory() as tmp:
+                spec = yaml.safe_load((ROOT / name).read_text(encoding="utf8"))
+                api = next(s for s in spec["services"] if s["name"] == "cybersentinel-api")
+                env = {entry["key"]: entry.get("value", "") for entry in api["envVars"]}
+                values = {
+                    "ACCESS_ACCOUNTS": json.dumps([
+                        {"name": "Fixture", "role": "admin", "google_sub": "1234"}
+                    ]),
+                    "CORS_ORIGINS": '["https://dashboard.example"]',
+                    "OIDC_CLIENT_ID": "fixture.apps.googleusercontent.com",
+                    "OIDC_ISSUER_URL": "https://accounts.google.com",
+                    "DATABASE_URL": "postgresql://db.internal/project",
+                    "REDIS_URL": "redis://cache.internal:6379",
+                }
+                self.assertTrue(values.keys() <= env.keys())
+                env.update(values)
+                persistent = "disk" in api
+                if persistent:
+                    for key in ("REPORTS_DIR", "EVIDENCE_DIR"):
+                        env[key] = str(Path(tmp) / Path(env[key]).name)
+                with patch.dict(os.environ, env, clear=True):
+                    self.assertEqual(check(google=True, persistent=persistent), [])
+                    os.environ["ACCESS_ACCOUNTS"] = "[]"
+                    self.assertTrue(check(google=True, persistent=persistent))
+                self.assertEqual(list(Path(tmp).iterdir()), [])
+
     def test_staging(self):
         for name in ("render.yaml", "cloud/render-persistent.yaml"):
             with self.subTest(blueprint=name):
@@ -24,7 +60,8 @@ class BlueprintTests(unittest.TestCase):
                 self.assertEqual(env["APP_ENV"]["value"], "staging")
                 self.assertEqual(env["KILL_SWITCH_ACTIVE"]["value"], "true")
                 self.assertEqual(env["LOCAL_DOCKER_DASHBOARD"]["value"], "false")
-                for key in ("ACCESS_ACCOUNTS", "CORS_ORIGINS", "GEMINI_API_KEY"):
+                for key in ("ACCESS_ACCOUNTS", "CORS_ORIGINS", "GEMINI_API_KEY",
+                            "OIDC_CLIENT_ID", "OIDC_ISSUER_URL"):
                     self.assertEqual(env[key], {"key": key, "sync": False})
                 self.assertEqual(web["envVars"], [{"key": "VITE_API_BASE_URL", "sync": False}])
                 db = spec["databases"][0]
