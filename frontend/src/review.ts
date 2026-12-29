@@ -8,9 +8,9 @@ export function reviewChecks(evidence: string | null | undefined, refs: number, 
 }
 
 export function proposalHold(evidence: string | null | undefined, sufficient: unknown) {
-  if (!evidence?.trim()) return "Link the original record before reviewing a proposed change.";
+  if (!evidence?.trim()) return "Link the original record and request developer review before proposing a change.";
   if (sufficient !== true) {
-    return "A developer must confirm the final observation before any change is proposed.";
+    return "Request developer review to confirm the final observation before proposing a change.";
   }
   return null;
 }

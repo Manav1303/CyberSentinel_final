@@ -15,7 +15,7 @@ test("complete input still requires staging verification", () => {
 
 test("changes require linked evidence and an explicit positive assessment", () => {
   for (const value of [false, "true", 1, null, undefined, {}]) {
-    assert.match(proposalHold("id", value), /confirm/);
+    assert.match(proposalHold("id", value), /developer review.*confirm/);
   }
   assert.match(proposalHold("  ", true), /Link/);
   assert.equal(proposalHold("id", true), null);

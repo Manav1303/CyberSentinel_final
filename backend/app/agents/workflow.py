@@ -127,8 +127,11 @@ def build_investigation_graph(
     def propose_remediation(state: InvestigationState) -> dict[str, Any]:
         data, p_tok, c_tok, lat = call_stage(
             "Stage: Remediation Proposal. Propose safe, verifiable remediation steps "
-            "requiring developer review and staging tests. If evidence is insufficient, "
-            "request developer review and identify missing evidence without assuming a defect. "
+            "requiring developer review and staging tests. Unless validation explicitly "
+            "sets is_evidence_sufficient to true, start steps with 'Request developer review "
+            "of ...' naming the missing or conflicting record. Then describe what final "
+            "staging observation would resolve the uncertainty. Do not prescribe changes "
+            "or assume a defect while evidence is insufficient. "
             "For sufficient evidence specify the affected control and expected staging outcome. "
             "Use a nonempty array of strings for steps. Never claim fixes are applied. "
             "Use only exact supplied reference IDs in references, otherwise return []. "

@@ -1682,7 +1682,7 @@ function ProposalReview({ run }: { run?: AgentRunItem }) {
     ) : [];
   return (
     <details className="mt-2 min-w-56 max-w-md whitespace-normal break-words text-xs leading-5">
-      <summary className="cursor-pointer text-sky-300">Review proposed fix</summary>
+      <summary className="cursor-pointer text-sky-300">{hold ? "Review evidence" : "Review proposed fix"}</summary>
       <div className="mt-2 space-y-2 rounded border border-zinc-700 bg-zinc-900 p-3">
         <h4 className="font-semibold text-white">Recorded observation</h4>
         <p>{evidence?.title || "No title recorded"} &middot; Confidence: {evidence?.confidence ?? review?.confidence ?? "unknown"}</p>
@@ -1691,7 +1691,7 @@ function ProposalReview({ run }: { run?: AgentRunItem }) {
           <div className="rounded border border-amber-500/30 bg-amber-500/5 p-2 text-amber-200">
             <h4 className="font-semibold">Evidence review required</h4>
             <p>{hold}</p>
-            <p>Check for missing fields, conflicting records or an intermediate sample.</p>
+            <p>Compare the complete final record with the expected staging result. Document any missing fields or conflicting records.</p>
           </div>
         ) : <>
           <h4 className="font-semibold text-white">Review checklist</h4>

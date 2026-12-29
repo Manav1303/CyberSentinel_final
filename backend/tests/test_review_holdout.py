@@ -5,8 +5,10 @@ import pytest
 import review_batch as rb
 
 
-def test_holdout_is_separate(tmp_path):
-    cases = json.loads(rb.ev.CASES.with_name("review_holdout.json").read_text())
+@pytest.mark.parametrize("mode,version", [("holdout", "review-v2"), ("independent", "review-v3")])
+def test_holdout_is_separate(tmp_path, mode, version):
+    options = {mode: True}
+    cases = rb.load_cases(**options)
     original = json.loads(rb.ev.CASES.read_text(encoding="utf8"))["cases"]
     descriptions = {c["evidence"]["description"] for c in cases.values()}
     assert len(descriptions) == len(cases) == 12
@@ -20,15 +22,15 @@ def test_holdout_is_separate(tmp_path):
             risk={"priority": c["priority"]},
             remediation={"steps": [c["keyword"]], "references": c["refs"]},
         )
-    batch = dict(model="gemini-3.1-flash-lite", prompt_version="review-v2", cases=rows)
+    batch = dict(model="gemini-3.1-flash-lite", prompt_version=version, cases=rows)
     path = tmp_path / "test.json"
     path.write_text(json.dumps(batch))
-    assert all(all(row.values()) for row in rb.score_batch(path, holdout=True).values())
+    assert all(all(row.values()) for row in rb.score_batch(path, **options).values())
     with pytest.raises(ValueError, match="Observation"):
         rb.unpack(batch)
     batch["prompt_version"] = "old"
-    with pytest.raises(ValueError, match="review-v2"):
-        rb.unpack(batch, holdout=True)
+    with pytest.raises(ValueError, match=version):
+        rb.unpack(batch, **options)
 
 
 def test_holdout_resume_without_duplicate_requests(tmp_path):
@@ -68,3 +70,33 @@ def test_holdout_resume_without_duplicate_requests(tmp_path):
     with pytest.raises(ValueError, match="Invalid response"):
         collect(lambda prompt: {key: {} for key in namespace["OBS"]}, empty)
     assert not list(empty.iterdir())
+
+
+def test_independent_prompt_is_separate_and_does_not_send_labels():
+    cases = rb.load_cases(independent=True)
+    previous = rb.load_cases(holdout=True)
+    assert {c["evidence"]["description"] for c in cases.values()}.isdisjoint(
+        c["evidence"]["description"] for c in previous.values()
+    )
+    notebook = rb.ev.CASES.parents[2] / "cloud" / "review_independent.ipynb"
+    source = "".join(json.loads(notebook.read_text(encoding="utf8"))["cells"][-1]["source"])
+    assert "synthetic-review-holdout-v2.json" in source
+    assert ".review-holdout-v2" in source
+    namespace = {}
+    exec(source.removesuffix("run()"), namespace)
+    prompts = []
+
+    def fake(prompt):
+        prompts.append(prompt)
+        return {key: {"mock": True} for key in namespace["OBS"]}
+
+    batch = namespace["collect"](fake)
+    assert len(rb.unpack(batch, independent=True)) == 12
+    assert len(prompts) == 4
+    assert "Request developer review of" in prompts[-1]
+    assert all(set(row) == {"title", "description", "severity"}
+               for row in namespace["OBS"].values())
+    with pytest.raises(ValueError, match="review-v2"):
+        rb.unpack(batch, holdout=True)
+    with pytest.raises(ValueError, match="Choose one"):
+        rb.load_cases(holdout=True, independent=True)

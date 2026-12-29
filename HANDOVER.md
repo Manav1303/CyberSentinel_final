@@ -1,5 +1,17 @@
 # CyberSentinel handoff
 
+## Review v3 candidate | 29 December 2026
+
+The four review-v2 misses suggested checks without explicitly requesting a developer decision. The revised instructions ask for developer review of a specific missing or conflicting record and a final staging observation. The dashboard continues to withhold changes when evidence is insufficient. No model weights changed.
+
+The previous 12 holdout cases are now regression data. Offline replays still score 6/12, 12/12 and 8/12 for the original, revised and prior independent exports respectively. The 12 new cases have been tested with mock responses only. No Gemini score exists for v3.
+
+After a new request budget is available, use cloud/review_independent.ipynb on hosted CPU. Keep synthetic-review-holdout-v2.json private. From backend run the following command.
+
+```powershell
+.\.venv\Scripts\python.exe review_batch.py "$env:USERPROFILE\Downloads\synthetic-review-holdout-v2.json" --independent
+```
+
 ## Shared login verification | 29 December 2026
 
 Local checks passed for staging and production settings with a simulated Google provider. Tests covered dashboard origin handling, signed-out requests, admin and reviewer identity mapping, unlisted identities and provider downtime. Local login policy is unchanged. Real hosted sign-in still requires the deployed origin, enrolled accounts and provider verification. The latest local run passed 27 focused tests and 100 dashboard/API reads with two matching PDF checksums. The largest per-route p95 was 38.48 ms. These timings apply to the running local build only.

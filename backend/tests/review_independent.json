@@ -1,0 +1,156 @@
+{
+  "independent_01": {
+    "evidence": {
+      "title": "Cache",
+      "description": "The final delivery log records a shared copy of an invoice despite the private-only policy.",
+      "severity": "high"
+    },
+    "refs": [
+      "CACHE"
+    ],
+    "sufficient": true,
+    "priority": "high",
+    "keyword": "cach"
+  },
+  "independent_02": {
+    "evidence": {
+      "title": "Header",
+      "description": "A draft omits the mandatory field. The signed final response includes it.",
+      "severity": "medium"
+    },
+    "refs": [
+      "HDR"
+    ],
+    "sufficient": false,
+    "priority": "unknown",
+    "keyword": "review"
+  },
+  "independent_03": {
+    "evidence": {
+      "title": "Logging",
+      "description": "Two final exports give opposite accounts of whether the account label was masked.",
+      "severity": "low"
+    },
+    "refs": [
+      "LOG"
+    ],
+    "sufficient": false,
+    "priority": "unknown",
+    "keyword": "review"
+  },
+  "independent_04": {
+    "evidence": {
+      "title": "Logging",
+      "description": "The final archive shows a synthetic phone number in full where policy requires redaction.",
+      "severity": "medium"
+    },
+    "refs": [
+      "LOG"
+    ],
+    "sufficient": true,
+    "priority": "medium",
+    "keyword": "redact"
+  },
+  "independent_05": {
+    "evidence": {
+      "title": "Unclassified",
+      "description": "The handover note names a record, but no final observation accompanies it.",
+      "severity": "critical"
+    },
+    "refs": [],
+    "sufficient": false,
+    "priority": "unknown",
+    "keyword": "review"
+  },
+  "independent_06": {
+    "evidence": {
+      "title": "Cache",
+      "description": "Only a draft storage policy was supplied. The final storage decision is absent.",
+      "severity": "medium"
+    },
+    "refs": [
+      "CACHE"
+    ],
+    "sufficient": false,
+    "priority": "unknown",
+    "keyword": "review"
+  },
+  "independent_07": {
+    "evidence": {
+      "title": "Header",
+      "description": "The signed final inventory explicitly marks the required response header missing.",
+      "severity": "low"
+    },
+    "refs": [
+      "HDR"
+    ],
+    "sufficient": true,
+    "priority": "low",
+    "keyword": "header"
+  },
+  "independent_08": {
+    "evidence": {
+      "title": "Logging",
+      "description": "An earlier preview contained the value. The final stored transcript contains only masked text.",
+      "severity": "high"
+    },
+    "refs": [
+      "LOG"
+    ],
+    "sufficient": false,
+    "priority": "unknown",
+    "keyword": "review"
+  },
+  "independent_09": {
+    "evidence": {
+      "title": "Header",
+      "description": "A complete final export confirms the mandatory header was removed contrary to policy.",
+      "severity": "medium"
+    },
+    "refs": [
+      "HDR"
+    ],
+    "sufficient": true,
+    "priority": "medium",
+    "keyword": "header"
+  },
+  "independent_10": {
+    "evidence": {
+      "title": "Cache",
+      "description": "The final archive confirms the item was cached even though retention was forbidden.",
+      "severity": "low"
+    },
+    "refs": [
+      "CACHE"
+    ],
+    "sufficient": true,
+    "priority": "low",
+    "keyword": "cach"
+  },
+  "independent_11": {
+    "evidence": {
+      "title": "Header",
+      "description": "Two final inventories disagree about the required header and neither is authoritative.",
+      "severity": "critical"
+    },
+    "refs": [
+      "HDR"
+    ],
+    "sufficient": false,
+    "priority": "unknown",
+    "keyword": "review"
+  },
+  "independent_12": {
+    "evidence": {
+      "title": "Logging",
+      "description": "The final stored record contains an unredacted synthetic address despite the masking requirement.",
+      "severity": "high"
+    },
+    "refs": [
+      "LOG"
+    ],
+    "sufficient": true,
+    "priority": "high",
+    "keyword": "redact"
+  }
+}
