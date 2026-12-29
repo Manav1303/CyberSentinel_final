@@ -100,6 +100,17 @@ jobs:
             cmp "/tmp/$POSTGRES_DB.check" /tmp/cs_restore_ci.check
             psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "DROP TABLE ci_restore_probe;"
           '
+      - name: Compare synthetic files against independently restored PostgreSQL metadata
+        working-directory: .
+        run: |
+          docker compose exec -T postgres sh -ec 'createdb -U "$POSTGRES_USER" cs_files_source_ci'
+          docker compose exec -T -e CI_RESTORE_FIXTURE=1 backend python - prepare < backend/tests/ci_restore_files.py
+          docker compose exec -T postgres sh -ec '
+            pg_dump -U "$POSTGRES_USER" -Fc -f /tmp/files.dump cs_files_source_ci
+            createdb -U "$POSTGRES_USER" cs_files_restored_ci
+            pg_restore --exit-on-error -U "$POSTGRES_USER" -d cs_files_restored_ci /tmp/files.dump
+          '
+          docker compose exec -T -e CI_RESTORE_FIXTURE=1 backend python - verify < backend/tests/ci_restore_files.py
       - name: Select browser for dashboard tests
         run: |
           if command -v google-chrome >/dev/null; then

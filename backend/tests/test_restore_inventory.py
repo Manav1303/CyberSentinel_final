@@ -1,6 +1,7 @@
 """Offline checks for inventory comparison against an independent recovery source."""
 import hashlib
 import json
+import runpy
 import shutil
 from pathlib import Path
 
@@ -11,6 +12,32 @@ from sqlalchemy.orm import sessionmaker
 import app.database.session as database
 import verify_restore as restore
 from app.models.entities import Evidence, Report
+
+
+def test_ci_file_recovery_fixture(tmp_path, monkeypatch):
+    script = runpy.run_path(str(Path(__file__).with_name("ci_restore_files.py")))
+    monkeypatch.delenv("CI_RESTORE_FIXTURE", raising=False)
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://postgres/synthetic")
+    with pytest.raises(RuntimeError, match="disposable"):
+        script["main"]("prepare")
+    source = create_engine("sqlite:///" + (tmp_path / "original.db").as_posix())
+    try:
+        script["prepare"](source, tmp_path)
+    finally:
+        source.dispose()
+    shutil.copyfile(tmp_path / "original.db", tmp_path / "copy.db")
+    copy = create_engine("sqlite:///" + (tmp_path / "copy.db").as_posix())
+    try:
+        script["compare"](copy, tmp_path)
+        with sessionmaker(bind=copy).begin() as session:
+            session.get(Report, "sample").target_id = "other"
+        with pytest.raises(ValueError, match="differ"):
+            script["compare"](copy, tmp_path)
+        (tmp_path / "restored" / "reports" / "sample").unlink()
+        with pytest.raises(ValueError, match="counts"):
+            script["compare"](copy, tmp_path)
+    finally:
+        copy.dispose()
 
 
 def test_independent_restore_across_batch_boundary(tmp_path, monkeypatch):
