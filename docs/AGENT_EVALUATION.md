@@ -2,7 +2,7 @@
 
 ## Independent reporting evaluation
 
-The revised prompt passed 12/12 on the original cases, up from 6/12. The checkpointed Colab run completed all four requests on 29 December 2026. The observation digest matched the fixed 12 cases. Colab field checks and local retrieval indicate 8/12 complete cases. Analysis, validation, priority and retrieval each matched 12/12. Remediation matched 8/12 because cases 03, 05, 07 and 09 lacked the required review keyword. Full backend replay is pending. Preserve synthetic-review-holdout-v1.json from Colab Files before the runtime expires. Do not repeat the requests. Its first two attempts ended in HTTP 503 and a read timeout.
+The revised prompt passed 12/12 on the original cases, up from 6/12. The checkpointed Colab run completed all four requests on 29 December 2026. The observation digest matched the fixed 12 cases. Full offline backend replay confirmed 8/12 complete cases. Analysis, validation, priority and retrieval each matched 12/12. Remediation matched 8/12 because cases 03, 05, 07 and 09 lacked the required review keyword. All four references matched. Keep the downloaded export private. Treat these cases as regression data if used to revise the prompt. Do not repeat the requests. Its first two attempts ended in HTTP 503 and a read timeout.
 
 Use cloud/review_holdout.ipynb on hosted Colab CPU with billing disabled and a confirmed budget of up to four requests. Keep the runtime connected. If a request fails, check the last completed stage before authorizing another run. Only this notebook version saves checkpoints. In the same runtime it reuses completed stages when the model and prompt match. A runtime reset loses those files. Download the existing export if present.
 
