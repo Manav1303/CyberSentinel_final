@@ -13,6 +13,41 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class BlueprintTests(unittest.TestCase):
+    def test_grafana_provisioning(self):
+        services = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf8"))["services"]
+        grafana = services["grafana"]
+        config = ROOT / "monitoring"
+        source, = yaml.safe_load((config / "datasource.yml").read_text())["datasources"]
+        provider, = yaml.safe_load((config / "dashboards.yml").read_text())["providers"]
+        self.assertEqual(source["type"], "prometheus")
+        self.assertEqual(source["url"], "http://prometheus:9090")
+        self.assertIs(source["isDefault"], True)
+        self.assertIn("prometheus", grafana["depends_on"])
+        self.assertEqual(provider["type"], "file")
+        directory = provider["options"]["path"]
+        for mount in (
+            "datasource.yml:/etc/grafana/provisioning/datasources/cybersentinel.yml:ro",
+            "dashboards.yml:/etc/grafana/provisioning/dashboards/cybersentinel.yml:ro",
+            f"grafana-dashboard.json:{directory}/overview.json:ro",
+        ):
+            self.assertIn("./monitoring/" + mount, grafana["volumes"])
+
+    def test_prometheus_provisioning(self):
+        services = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf8"))["services"]
+        config = ROOT / "monitoring"
+        spec = yaml.safe_load((config / "prometheus.yml").read_text())
+        self.assertIn("backend", services["prometheus"]["depends_on"])
+        job, = [s for s in spec["scrape_configs"] if s["job_name"] == "cybersentinel-api"]
+        self.assertEqual(job["metrics_path"], "/metrics")
+        self.assertIn("backend:8000", job["static_configs"][0]["targets"])
+        self.assertIn("alerts.yml", spec["rule_files"])
+        for name in ("prometheus.yml", "alerts.yml"):
+            self.assertIn(f"./monitoring/{name}:/etc/prometheus/{name}:ro",
+                          services["prometheus"]["volumes"])
+        groups = yaml.safe_load((config / "alerts.yml").read_text())["groups"]
+        alerts = {rule["alert"] for group in groups for rule in group["rules"]}
+        self.assertTrue({"CyberSentinelApiDown", "CyberSentinelFindingsSpike"} <= alerts)
+
     def test_release_configuration(self):
         with patch.object(sys, "path", [str(ROOT / "backend"), *sys.path]):
             from verify_release import check

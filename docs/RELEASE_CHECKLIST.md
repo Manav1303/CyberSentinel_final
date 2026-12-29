@@ -1,5 +1,21 @@
 # CyberSentinel — MVP Release Checklist (Phase 8)
 
+## Current release gates
+
+The historical MVP checks below describe earlier work. Attach results to the
+exact commit being deployed before marking any live gate complete.
+
+- [x] Compare six dashboard expressions with metrics generated from synthetic data.
+- [x] Verify Compose mounts, Grafana provisioning and Prometheus configuration offline.
+- [x] Rehearse a separate SQLite restore of 101 reports and 101 evidence files.
+- [x] Simulate independent v3 checkpoint recovery and repeat downloads without provider calls.
+- [ ] Confirm CI passed on the published release commit.
+- [ ] Rebuild containers and confirm the deployed version and process users.
+- [ ] Verify hosted sign-in with approved accounts and the configured roles.
+- [ ] Restore a protected PostgreSQL backup and both volumes to an isolated environment.
+- [ ] Record hosted latency, availability, dashboard rendering and rollback results.
+- [ ] Record the real independent v3 result and complete deferred human review before promotion.
+
 ## Security & Authorization Verification
 - [x] Passive discovery never authorizes or triggers active scans.
 - [x] Server-side authorization gate checked at job creation AND immediately before scanner execution.
@@ -21,7 +37,7 @@
 - [ ] Verify the provisioned Grafana dashboard shows all six metrics after starting the monitoring profile.
 
 ## Known MVP Limitations (Explicitly Recorded)
-- **Authentication / RBAC (`OQ-01`):** User login/JWT/multi-tenant RBAC should be added before exposing the dashboard beyond a controlled single-owner/local environment.
+- **Authentication / RBAC (`OQ-01`):** Shared login and account roles have offline coverage. Confirm hosted Google sign-in and role enforcement before opening access. Multi-tenant isolation remains unverified.
 - **External live connectors:** RDAP/CT polling, Celery beat worker deployment, and live OWASP ZAP/Semgrep/Trivy/Gitleaks binaries are wired behind clean adapter interfaces and report explicit unavailability when not installed.
 - **Vector embeddings (`OQ-02`):** Phase 5 uses PostgreSQL lexical/CWE ranking; `pgvector` or `Qdrant` can be plugged behind `knowledge_service.search_knowledge()` when semantic embeddings are added.
 - **Email delivery:** `POST /api/v1/disclosures/{id}/send` records human-approved send state without autonomous external SMTP dispatch until an approved email adapter is configured.
