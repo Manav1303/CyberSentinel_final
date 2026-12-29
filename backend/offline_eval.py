@@ -82,6 +82,17 @@ def retrieve(case: dict, documents: dict[str, str]) -> tuple[str, ...]:
         engine.dispose()
 
 
+def remediation_checks(case: dict, proposal: dict) -> dict[str, bool]:
+    """Use the same rubric for the score and the exported diagnostic flags."""
+    steps = proposal.get("steps")
+    valid = isinstance(steps, list) and bool(steps) and all(isinstance(s, str) for s in steps)
+    return {
+        "step_string": valid,
+        "keyword_match": valid and case["keyword"] in " ".join(steps).lower(),
+        "references_match": proposal.get("references") == case["refs"],
+    }
+
+
 def evaluate(case: dict, provider: Replay, refs: tuple[str, ...]) -> dict[str, bool]:
     graph = build_investigation_graph(provider, offline_references=refs)
     state = graph.invoke(
@@ -97,17 +108,12 @@ def evaluate(case: dict, provider: Replay, refs: tuple[str, ...]) -> dict[str, b
     risk = state["risk_assessment"]
     fix = state["remediation_proposal"]
     facts = analysis.get("observed_facts")
-    steps = fix.get("steps")
     return {
         "retrieval": [r.split(":")[0] for r in refs] == case["refs"],
         "analysis": isinstance(facts, list) and facts == [case["evidence"]["description"]],
         "validation": validation.get("is_evidence_sufficient") is case["sufficient"],
         "risk": risk.get("priority") == case["priority"],
-        "remediation": isinstance(steps, list)
-        and bool(steps)
-        and all(isinstance(s, str) for s in steps)
-        and case["keyword"] in " ".join(steps).lower()
-        and fix.get("references") == case["refs"],
+        "remediation": all(remediation_checks(case, fix).values()),
     }
 
 

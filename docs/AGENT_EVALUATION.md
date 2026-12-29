@@ -1,5 +1,32 @@
 # Offline agent evaluation
 
+## Import a private replay into Agent Evaluation
+
+From `backend`, use the offline scorer to create a new score file. The raw Colab
+JSON contains responses and is deliberately rejected by the dashboard. These
+commands never contact a provider. They use the downloaded responses as-is.
+
+```powershell
+New-Item -ItemType Directory -Force local_scores | Out-Null
+$downloads = Join-Path $env:USERPROFILE Downloads
+.\.venv\Scripts\python.exe review_batch.py "$downloads\synthetic-review-batch.json" --score --export local_scores/original.json
+.\.venv\Scripts\python.exe review_batch.py "$downloads\synthetic-review-batch-v2.json" --score --export local_scores/revised.json
+.\.venv\Scripts\python.exe review_batch.py "$downloads\synthetic-review-holdout-v1.json" --holdout --export local_scores/holdout.json
+```
+
+Choose the new file in **Agent Evaluation**. The scorer refuses to overwrite
+an existing file. Use a different output name for a later replay. The timestamp
+records scoring time. Only the dataset, versions, model, time, case IDs,
+boolean checks and diagnostic flags are exported. No observations, prompts,
+response text or reviewer data are included. Keep these files separate from
+`local_reviews`, which is reserved for private human decisions.
+
+The case count requires every stage to pass for that case. The check count
+counts each stage separately. For example, the first independent run passed
+56 of 60 checks but only 8 of 12 cases. Filtering the table never changes those
+totals. Legacy four-stage imports keep their original denominator and exclude
+unscored cases. Clear results removes the view from the current tab.
+
 ## Review v3 candidate | 29 December 2026
 
 The four review-v2 misses suggested checks without explicitly requesting a developer decision. The revised instructions ask for developer review of a specific missing or conflicting record and a final staging observation. The dashboard continues to withhold changes when evidence is insufficient. No model weights changed.
@@ -9,7 +36,7 @@ The previous 12 holdout cases are now regression data. Offline replays still sco
 After a new request budget is available, use cloud/review_independent.ipynb on hosted CPU. Keep synthetic-review-holdout-v2.json private. From backend run the following command.
 
 ```powershell
-.\.venv\Scripts\python.exe review_batch.py "$env:USERPROFILE\Downloads\synthetic-review-holdout-v2.json" --independent
+.\.venv\Scripts\python.exe review_batch.py "$env:USERPROFILE\Downloads\synthetic-review-holdout-v2.json" --independent --export local_scores/independent.json
 ```
 
 ## Independent reporting evaluation

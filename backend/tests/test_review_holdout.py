@@ -23,9 +23,22 @@ def test_holdout_is_separate(tmp_path, mode, version):
             remediation={"steps": [c["keyword"]], "references": c["refs"]},
         )
     batch = dict(model="gemini-3.1-flash-lite", prompt_version=version, cases=rows)
+    rows["1"]["analysis"]["note"] = "private response text"
     path = tmp_path / "test.json"
     path.write_text(json.dumps(batch))
-    assert all(all(row.values()) for row in rb.score_batch(path, **options).values())
+    scores = tmp_path / "scores.json"
+    result = rb.score_batch(path, export=scores, **options)
+    assert all(all(row.values()) for row in result.values())
+    saved = scores.read_text()
+    assert "private response text" not in saved
+    assert "evidence" not in saved and "steps" not in saved
+    exported = json.loads(saved)
+    assert exported["dataset"] == "review-" + mode
+    assert exported["checks"] == result
+    assert all(all(flags.values()) for flags in exported["diagnostics"].values())
+    with pytest.raises(FileExistsError):
+        rb.score_batch(path, export=scores, **options)
+    assert scores.read_text() == saved
     with pytest.raises(ValueError, match="Observation"):
         rb.unpack(batch)
     batch["prompt_version"] = "old"
@@ -100,3 +113,17 @@ def test_independent_prompt_is_separate_and_does_not_send_labels():
         rb.unpack(batch, holdout=True)
     with pytest.raises(ValueError, match="Choose one"):
         rb.load_cases(holdout=True, independent=True)
+
+
+@pytest.mark.parametrize(("steps", "valid", "keyword"), [
+    (None, False, False),
+    ([], False, False),
+    (["review", 1], False, False),
+    (["verify first"], True, False),
+    (["Developer REVIEW required"], True, True),
+])
+def test_remediation_diagnostics(steps, valid, keyword):
+    case = {"keyword": "review", "refs": ["HDR"]}
+    assert rb.ev.remediation_checks(case, {"steps": steps, "references": []}) == {
+        "step_string": valid, "keyword_match": keyword, "references_match": False,
+    }

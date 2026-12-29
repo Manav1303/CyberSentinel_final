@@ -9,6 +9,8 @@ __pycache__
 tests
 
 local_reviews
+local_scores
+.review-holdout-v2
 offline_eval.py
 .review-holdout-v1
 synthetic-review-*.json

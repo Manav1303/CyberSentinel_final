@@ -56,3 +56,56 @@ test("local session exposes the role without exposing credentials", async ({ pag
   await expect(account).toContainText("Local development");
   await expect(page.getByRole("button", { name: "Sign out" })).toHaveCount(0);
 });
+
+test("five-stage review scores stay local and distinguish full cases from checks", async ({ page }) => {
+  const localPreview = process.env.EVALUATION_PREVIEW === "true";
+  if (localPreview) {
+    await page.route("**/api/v1/**", route => route.abort());
+  }
+  await page.goto(localPreview ? "http://127.0.0.1:4173/" : "http://127.0.0.1:5173/");
+  await page.getByRole("navigation", { name: "Sidebar navigation" })
+    .getByRole("button", { name: "Agent Evaluation", exact: true }).click();
+  const input = page.getByLabel("Import evaluation scores");
+  const ids = Array.from({length:12}, (_,i) => "fresh_" + String(i+1).padStart(2,"0"));
+  const cases = ids.map((id,i) => ({
+    id, pass: ![3,5,7,9].includes(i+1),
+  }));
+  const score = {
+    model:"gemini-3.1-flash-lite",dataset:"review-holdout",version:1,
+    prompt_version:"review-v2",rubric_version:"v1",timestamp:"2026-12-29T00:00:00Z",
+    checks:Object.fromEntries(cases.map(({id,pass})=>[id,{
+      retrieval:true,analysis:true,validation:true,risk:true,remediation:pass,
+    }])),
+    diagnostics:Object.fromEntries(cases.map(({id,pass})=>[id,{
+      step_string:true,keyword_match:pass,references_match:true,
+    }])),
+  };
+  const uploads: string[] = [];
+  page.on("request", req => {
+    if (req.postData()?.includes("review-holdout")) uploads.push(req.url());
+  });
+  const selectFile = (data: unknown) => input.setInputFiles({
+    name:"scores.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(data)),
+  });
+  await selectFile(score);
+  await expect(page.getByText("8/12 cases passed every check")).toBeVisible();
+  await expect(page.getByText("56/60 checks passed")).toBeVisible();
+  const table = page.getByRole("table",{name:"Checks by case and stage"});
+  await expect(table.getByRole("rowheader")).toHaveCount(12);
+  await page.getByLabel(/Show only cases needing review/).check();
+  await expect(table.getByRole("rowheader")).toHaveCount(4);
+  await page.getByText("Remediation review (4)",{exact:true}).click();
+  const reasons = page.getByRole("listitem").filter({hasText: "Missing keyword"});
+  await expect(reasons).toHaveText([3, 5, 7, 9].map(n => `fresh_0${n} \u2014 Missing keyword`));
+  await selectFile({cases:{},model:score.model});
+  await expect(page.getByText(/This file contains model responses/)).toBeVisible();
+  await expect(table).toHaveCount(0);
+  await selectFile(score);
+  await expect(table.getByRole("rowheader")).toHaveCount(12);
+  await page.setViewportSize({width: 375, height: 812});
+  await expect(page.getByText("8/12 cases passed every check")).toBeVisible();
+  expect(await page.locator("body").evaluate(body => body.scrollWidth)).toBeLessThanOrEqual(375);
+  await page.getByRole("button",{name:"Clear results"}).click();
+  await expect(table).toHaveCount(0);
+  expect(uploads).toEqual([]);
+});

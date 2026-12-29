@@ -40,6 +40,8 @@ backend/.reports/
 
 # Private offline agent reviews
 backend/local_reviews/
+backend/local_scores/
+.review-holdout-v2/
 synthetic-review-batch*.json
 synthetic-review-holdout*.json
 synthetic-review-holdout*.tmp

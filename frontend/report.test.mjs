@@ -105,3 +105,69 @@ test("T cases require V2 or V6 and independent-v3",()=>{
   assert.throws(()=>read({...data,prompt_version:"v5"}));
   assert.throws(()=>read({...data,dataset:"independent-v2",prompt_version:"v2"}));
 });
+
+function reviewReport(dataset = "review-holdout", prompt_version = "review-v2", prefix = "fresh_") {
+  const ids = prefix ? Array.from({length:12},(_,i)=>prefix+String(i+1).padStart(2,"0")) : cases;
+  const failed = new Set([3,5,7,9]);
+  return {
+    ...base,dataset,prompt_version,rubric_version:"v1",
+    checks:Object.fromEntries(ids.map((id,i)=>[id,{...row,retrieval:true,remediation:!failed.has(i+1)}])),
+    diagnostics:Object.fromEntries(ids.map((id,i)=>[id,{
+      step_string:true,keyword_match:!failed.has(i+1),references_match:true
+    }]))
+  };
+}
+
+test("review scores distinguish complete cases from individual checks",()=>{
+  for (const fixture of [reviewReport(),reviewReport("review-original","unversioned",""),
+    reviewReport("review-original","review-v2",""),
+    reviewReport("review-independent","review-v3","independent_")]) {
+    const report=read(fixture);
+    assert.deepEqual(report.columns,["retrieval","analysis","validation","risk","remediation"]);
+    assert.equal(report.completeCases,8);
+    assert.equal(report.passed,56);
+    assert.equal(report.reviews.length,4);
+    assert.match(report.reviews[0],/Missing keyword/);
+  }
+  const fixture=reviewReport();
+  fixture.checks.fresh_01.retrieval=false;
+  assert.equal(read(fixture).completeCases,7);
+  assert.equal(read(fixture).passed,55);
+});
+
+test("review files reject partial, inconsistent, raw and cross-cohort data",()=>{
+  for (const change of [
+    f=>delete f.checks.fresh_01,
+    f=>delete f.checks.fresh_01.retrieval,
+    f=>f.checks.fresh_01.retrieval=1,
+    f=>f.checks.fresh_01.observation="private",
+    f=>f.prompt_version="review-v3",
+    f=>f.dataset="review-original",
+    f=>f.diagnostics.fresh_03.keyword_match=true,
+    f=>f.diagnostics.fresh_01.step_string="true",
+    f=>delete f.diagnostics.fresh_02,
+    f=>f.diagnostics.fresh_01.steps=["private"],
+    f=>f.cases={},
+    f=>f.rubric_version="v2",
+  ]) {
+    const fixture=reviewReport();
+    change(fixture);
+    assert.throws(()=>read(fixture));
+  }
+});
+
+test("legacy imports still use exactly four checks per scored case",()=>{
+  const report=read(partial);
+  assert.equal(report.columns.length,4);
+  assert.equal(report.completeCases,0);
+  assert.equal(report.passed,3);
+  assert.equal(report.missing.length,23);
+});
+
+test("stripping dataset metadata cannot silently drop a retrieval failure",()=>{
+  const data=reviewReport("review-original","review-v2","");
+  delete data.dataset;
+  delete data.prompt_version;
+  data.checks.header.retrieval=false;
+  assert.throws(()=>read(data));
+});

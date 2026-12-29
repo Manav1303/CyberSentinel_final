@@ -1,5 +1,11 @@
 # Current Status
 
+## Dashboard score import | 29 December 2026
+
+The offline scorer now supports --export. See docs/AGENT_EVALUATION.md. The dashboard separates complete cases from individual checks and accepts five-stage score files as well as legacy four-stage files. Verified original 6/12 (47/60 checks), revised 12/12 (60/60) and independent holdout 8/12 (56/60). Three private score files are in backend/local_scores in the working project only. Keep them and raw responses out of Git. No new provider requests or model training.
+
+Production preview passed the offline score import test twice including mobile width. Publish the pending main commits and rebuild before expecting this view on the running Docker installation. Review v3 remains unmeasured. Previous release blockers still apply.
+
 ## Shared deployment checks | 29 December 2026
 
 The API image now includes a configuration check. See docs/RUNBOOK_OPERATIONS.md. Both Render templates passed with synthetic environment settings and rejected a missing administrator. This run passed 74 focused backend tests, 5 cloud tests, 5 monitoring tests and 21 frontend tests. The running local installation served 100 reads, matched two PDF checksums and returned six valid metric series. The highest route p95 was 36.46 ms.

@@ -3,3 +3,6 @@ dist
 .vite
 .env
 e2e
+.release-check
+.release-test-results
+synthetic-review-*.json
