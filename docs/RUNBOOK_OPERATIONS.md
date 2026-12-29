@@ -1,5 +1,23 @@
 # CyberSentinel — Operations Runbook (Phase 8)
 
+## Local stability check
+
+With the development UI, API and monitoring profile running, use this from the repository root on Windows.
+
+```powershell
+backend\.venv\Scripts\python.exe monitoring/check_stability.py --rounds 3
+```
+
+Each round checks the UI shell on port 5173, database health through the API on 8000,
+Grafana on 3001 and Prometheus on 9090. It waits 30 seconds between rounds.
+Use 60 rounds for roughly half an hour. A missed check causes a nonzero exit even
+if later rounds recover. Timings cover successful probes only. Monitoring latency
+includes the entire Grafana and Prometheus sequence.
+
+Check the clock and rule schedule if an evaluation is over 135 seconds old or
+more than 15 seconds ahead. The threshold assumes the current 60-second rule interval.
+This local check does not exercise sign-in, hosted infrastructure or user workflows.
+
 ## 1. Database Migrations
 Apply migrations before starting a new API version:
 ```powershell

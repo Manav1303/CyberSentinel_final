@@ -44,13 +44,21 @@ def ready_instances(payload, now):
     return instances
 
 
-def check_rules(payload):
+def check_rules(payload, now=None):
+    now = now or datetime.now(UTC)
     seen = set()
     for group in api_data(payload).get("groups", []):
         for rule in group.get("rules", []):
             if rule.get("name") in ALERTS:
-                if rule.get("health") != "ok":
+                if rule.get("type") != "alerting" or rule.get("health") != "ok":
                     raise RuntimeError("CyberSentinel alert rules have not evaluated successfully")
+                try:
+                    age = (now - datetime.fromisoformat(rule["lastEvaluation"])).total_seconds()
+                except (KeyError, TypeError, ValueError) as exc:
+                    raise RuntimeError("Missing or invalid alert evaluation timestamp") from exc
+                # Two one-minute evaluation intervals plus scheduling jitter.
+                if not -15 <= age <= 135:
+                    raise RuntimeError("Alert evaluation is stale or clocks disagree")
                 seen.add(rule["name"])
     if seen != ALERTS:
         raise RuntimeError("Missing CyberSentinel alert rule")
