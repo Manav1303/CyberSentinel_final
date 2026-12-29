@@ -36,6 +36,8 @@ jobs:
 
   frontend:
     runs-on: ubuntu-latest
+    env:
+      RELEASE_REVISION: ${{ github.sha }}
     defaults:
       run:
         working-directory: frontend
@@ -62,6 +64,9 @@ jobs:
         run: |
           docker compose up --build --force-recreate --wait --wait-timeout 180 postgres redis backend frontend
           for service in backend frontend; do
+            container=$(docker compose ps -q "$service")
+            revision=$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$container")
+            test "$revision" = "$GITHUB_SHA"
             docker compose exec -T "$service" sh -ec 'test "$(id -u)" -ne 0'
           done
           docker compose exec -T backend python verify_restore.py --help

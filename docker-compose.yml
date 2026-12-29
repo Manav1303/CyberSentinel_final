@@ -35,6 +35,8 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+      args:
+        RELEASE_REVISION: ${RELEASE_REVISION:-unknown}
     container_name: cybersentinel-backend
     restart: unless-stopped
     depends_on:
@@ -79,6 +81,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       args:
+        RELEASE_REVISION: ${RELEASE_REVISION:-unknown}
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000}
     container_name: cybersentinel-frontend
     restart: unless-stopped

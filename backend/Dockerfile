@@ -18,6 +18,8 @@ COPY --chown=appuser:appuser alembic ./alembic
 COPY --chown=appuser:appuser app ./app
 COPY --chown=appuser:appuser verify_restore.py verify_storage.py verify_release.py ./
 
+ARG RELEASE_REVISION=unknown
+LABEL org.opencontainers.image.revision="${RELEASE_REVISION}"
 USER appuser
 EXPOSE 8000
 

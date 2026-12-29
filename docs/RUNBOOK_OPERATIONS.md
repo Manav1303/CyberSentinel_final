@@ -1,5 +1,29 @@
 # CyberSentinel — Operations Runbook (Phase 8)
 
+## Confirm the running revision
+
+CI labels the final backend and frontend images with the commit it checked out.
+For a manual build, use a clean checkout of the intended release and set
+`$env:RELEASE_REVISION = git rev-parse HEAD` in PowerShell before the approved
+Compose build. The default value is `unknown`. Use this read-only check afterward.
+
+```powershell
+$expected = git rev-parse HEAD
+if ($LASTEXITCODE -ne 0 -or (git status --porcelain)) { throw "Use a clean release checkout" }
+foreach ($service in 'backend', 'frontend') {
+    $container = docker compose ps -q $service
+    if ($LASTEXITCODE -ne 0 -or @($container).Count -ne 1) { throw "Check $service status" }
+    $labels = docker inspect --format '{{json .Config.Labels}}' $container | ConvertFrom-Json
+    if ($LASTEXITCODE -ne 0 -or $labels.'org.opencontainers.image.revision' -ne $expected) {
+        throw "Unexpected or missing revision for $service"
+    }
+    Write-Output "$service matches $expected"
+}
+```
+
+The label records the build input. Verify CI and image provenance separately.
+This check does not restart containers or prove that sign-in and persistence work.
+
 ## Validate an offline recovery
 
 Use separate directories for reports and evidence. Neither may contain the other or be a symbolic link. Keep the original version 1 JSON manifest under separate protection. The verifier reads at most 4097 bytes and rejects a manifest over 4096 bytes, duplicate or extra fields, invalid counts and malformed fingerprints. A malformed manifest exits with code 2 before inventory queries. A valid manifest with different records exits with code 1.

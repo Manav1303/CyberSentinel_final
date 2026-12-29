@@ -15,6 +15,8 @@ COPY nginx-main.conf /etc/nginx/nginx.conf
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 RUN chown -R nginx:nginx /var/cache/nginx
+ARG RELEASE_REVISION=unknown
+LABEL org.opencontainers.image.revision="${RELEASE_REVISION}"
 USER nginx
 RUN nginx -t
 EXPOSE 8080

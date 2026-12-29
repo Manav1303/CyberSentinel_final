@@ -13,6 +13,21 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class BlueprintTests(unittest.TestCase):
+    def test_release_revision_on_runtime_images(self):
+        services = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf8"))["services"]
+        workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf8"))
+        job = workflow["jobs"]["frontend"]
+        self.assertEqual(job["env"]["RELEASE_REVISION"], "${{ github.sha }}")
+        for name in ("backend", "frontend"):
+            with self.subTest(service=name):
+                build = services[name]["build"]
+                self.assertEqual(build["args"]["RELEASE_REVISION"], "${RELEASE_REVISION:-unknown}")
+                dockerfile = ROOT / build["context"] / build["dockerfile"]
+                runtime = dockerfile.read_text().rsplit("FROM ", 1)[-1].splitlines()
+                arg = runtime.index("ARG RELEASE_REVISION=unknown")
+                label = runtime.index('LABEL org.opencontainers.image.revision="${RELEASE_REVISION}"')
+                self.assertLess(arg, label)
+
     def test_grafana_provisioning(self):
         services = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf8"))["services"]
         grafana = services["grafana"]
