@@ -41,7 +41,8 @@ def prepare(engine, root):
 
 def verify(engine, tree):
     with Session(engine) as session:
-        counts, digest = inspect_snapshot(session, tree / "reports", tree / "evidence")
+        counts, digest = inspect_snapshot(session, tree / "reports", tree / "evidence",
+                                          exact_files=True)
     if counts != {"reports": (1, 0), "evidence": (1, 0)}:
         raise ValueError("Unexpected file counts or content")
     return digest

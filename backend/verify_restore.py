@@ -52,13 +52,14 @@ def check_file(root: Path, prefix: str, ref: str, digest: str, size=None) -> boo
         return False
 
 
-def inspect_snapshot(session: Session, reports: Path, evidence: Path):
+def inspect_snapshot(session: Session, reports: Path, evidence: Path, *, exact_files=False):
     results = {}
     fingerprint = hashlib.sha256()
     for model, root, prefix in (
         (Report, reports, "file://.reports/"), (Evidence, evidence, "file://.evidence/")
     ):
         total = invalid = 0
+        referenced = {} if exact_files else None
         query = select(model).order_by(model.id).execution_options(yield_per=100)
         for record in session.scalars(query):
             total += 1
@@ -67,9 +68,21 @@ def inspect_snapshot(session: Session, reports: Path, evidence: Path):
             row = [model.__tablename__, record.id, owner, record.storage_reference,
                    record.sha256_hash, getattr(record, "byte_size", None)]
             fingerprint.update((json.dumps(row, separators=(",", ":")) + "\n").encode())
-            if not check_file(root, prefix, record.storage_reference, record.sha256_hash,
-                              getattr(record, "byte_size", None)):
+            valid = check_file(root, prefix, record.storage_reference, record.sha256_hash,
+                               getattr(record, "byte_size", None))
+            if not valid:
                 invalid += 1
+            if referenced is not None and isinstance(record.storage_reference, str):
+                name = record.storage_reference.removeprefix(prefix)
+                referenced[name] = referenced.get(name, False) or valid
+        if referenced is not None:
+            # Inspect only directory entries. Never open unknown files or follow links.
+            for entry in root.iterdir():
+                if entry.name in referenced:
+                    del referenced[entry.name]
+                else:
+                    invalid += 1
+            invalid += sum(referenced.values())
         results[model.__tablename__] = (total, invalid)
     return results, fingerprint.hexdigest()
 
@@ -84,6 +97,8 @@ def main(argv=None):
     parser.add_argument("--evidence", type=Path, required=True)
     parser.add_argument("--expected-reports", type=int, required=True)
     parser.add_argument("--expected-evidence", type=int, required=True)
+    parser.add_argument("--exact-files", action="store_true",
+                        help="Reject unexpected entries in either restored directory")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--record-manifest", type=Path, help="Create a new source fingerprint")
     mode.add_argument("--check-manifest", type=Path, help="Compare with a saved source fingerprint")
@@ -106,8 +121,12 @@ def main(argv=None):
         parser.error("Cannot read a valid version 1 restore manifest")
     from app.database.session import SessionLocal
 
-    with SessionLocal() as db:
-        counts, digest = inspect_snapshot(db, args.reports, args.evidence)
+    try:
+        with SessionLocal() as db:
+            counts, digest = inspect_snapshot(db, args.reports, args.evidence,
+                                              exact_files=args.exact_files)
+    except OSError:
+        parser.error("Cannot read the restored inventory")
     print("Counts (total, invalid)", counts)
     expected = {Report.__tablename__: (args.expected_reports, 0),
                 Evidence.__tablename__: (args.expected_evidence, 0)}

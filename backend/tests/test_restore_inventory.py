@@ -74,7 +74,7 @@ def test_independent_restore_across_batch_boundary(tmp_path, monkeypatch):
             return restore.main(["--reports", str(root / "reports"),
                                  "--evidence", str(root / "evidence"),
                                  "--expected-reports", "101", "--expected-evidence", "101",
-                                 mode, str(manifest)])
+                                 "--exact-files", mode, str(manifest)])
         finally:
             engine.dispose()
 
@@ -178,6 +178,36 @@ def test_missing_file_or_count_never_generates_manifest(inventory, tmp_path):
     (tmp_path / "evidence" / "item").unlink()
     assert restore.main(args + ["--record-manifest", manifest]) == 1
     assert not list(tmp_path.glob("*.restore-manifest.json"))
+
+
+@pytest.mark.parametrize("folder", ["reports", "evidence"])
+def test_extra_entries_are_rejected_only_in_exact_mode(inventory, tmp_path, folder, capsys):
+    args, manifest, _ = inventory
+    assert restore.main(args + ["--exact-files", "--record-manifest", manifest]) == 0
+    root = tmp_path / folder
+    extra = root / "private-filename"
+    extra.write_bytes(b"private-content")
+    assert restore.main(args + ["--check-manifest", manifest]) == 0
+    assert restore.main(args + ["--exact-files", "--check-manifest", manifest]) == 1
+    assert extra.read_bytes() == b"private-content"
+    extra.unlink()
+    extra.mkdir()
+    assert restore.main(args + ["--exact-files", "--check-manifest", manifest]) == 1
+    assert extra.is_dir()
+    assert "private" not in capsys.readouterr().out
+
+
+def test_exact_inventory_unreadable_directory(inventory, monkeypatch, capsys):
+    args, manifest, _ = inventory
+
+    def denied(_):
+        raise PermissionError("private path")
+
+    monkeypatch.setattr(Path, "iterdir", denied)
+    with pytest.raises(SystemExit, match="2"):
+        restore.main(args + ["--exact-files", "--record-manifest", manifest])
+    assert not Path(manifest).exists()
+    assert "private path" not in capsys.readouterr().err
 
 
 def test_requires_explicit_database_and_distinct_roots(inventory, monkeypatch):

@@ -140,6 +140,14 @@ python verify_restore.py --reports /source/reports --evidence /source/evidence -
 python verify_restore.py --reports /restore/reports --evidence /restore/evidence --expected-reports 1 --expected-evidence 1 --check-manifest /private/source.restore-manifest.json
 ```
 
-A zero exit requires matching row counts, at least one record, valid file references and matching SHA-256 hashes. Evidence sizes are also checked. Investigate any mismatch before switching traffic. Verify authenticated downloads and role separation separately. The checker does not create backups or verify unreferenced files.
+A zero exit requires matching row counts, at least one record, valid file references and matching SHA-256 hashes. Evidence sizes are also checked. Investigate any mismatch before switching traffic. Verify authenticated downloads and role separation separately. The checker does not create backups.
+
+Add `--exact-files` to both commands for dedicated directories where each entry
+should belong to the inventory. This also rejects extra files, hidden markers and
+subdirectories. The verifier counts unexpected entries without reading their contents,
+printing names or removing anything. It tracks one name per distinct reference in
+memory. Stop writes first and keep the manifest outside both directories.
+Without this flag, unrelated entries are ignored. The number of invalid items in
+exact mode includes unexpected entries and can exceed the number of database rows.
 
 The optional manifest comparison also checks record IDs, report target IDs, evidence job IDs, storage references, digests and evidence sizes. This detects a different internally consistent snapshot with the same counts. It covers only these inventory fields. It does not authenticate the manifest or validate other database tables. Never regenerate the source manifest from the restored copy.
