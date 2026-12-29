@@ -1,5 +1,11 @@
 # Current Status
 
+## Recovery verification | 29 December 2026
+
+Confirmed GitHub main at 05bf657. The subsequent monitoring and recovery commits are local. The focused release, storage and recovery suite passed 39 tests with synthetic data. The independent SQLite copy passed with 202 files, failed after a same-size change beyond the first 100 rows and passed after repair. See docs/RUNBOOK_OPERATIONS.md.
+
+Extended checks stopped during automatic review of unrelated telemetry. No sustained result is available for this run. Next verify CI on the published commits, rebuild the deployment and rehearse a separate PostgreSQL restore. Hosted OAuth, performance checks and the independent v3 evaluation remain pending. No additional Gemini requests.
+
 ## Dashboard score import | 29 December 2026
 
 The offline scorer now supports --export. See docs/AGENT_EVALUATION.md. The dashboard separates complete cases from individual checks and accepts five-stage score files as well as legacy four-stage files. Verified original 6/12 (47/60 checks), revised 12/12 (60/60) and independent holdout 8/12 (56/60). Three private score files are in backend/local_scores in the working project only. Keep them and raw responses out of Git. No new provider requests or model training.

@@ -1,5 +1,8 @@
 """Offline checks for inventory comparison against an independent recovery source."""
 import hashlib
+import json
+import shutil
+from pathlib import Path
 
 import pytest
 from sqlalchemy import create_engine
@@ -8,6 +11,55 @@ from sqlalchemy.orm import sessionmaker
 import app.database.session as database
 import verify_restore as restore
 from app.models.entities import Evidence, Report
+
+
+def test_independent_restore_across_batch_boundary(tmp_path, monkeypatch):
+    """Reopen a separate SQLite copy and verify both copied file trees."""
+    source = tmp_path / "source"
+    replica = tmp_path / "replica"
+    source.mkdir()
+    for folder in ("reports", "evidence"):
+        (source / folder).mkdir()
+    manifest = tmp_path / "source.restore-manifest.json"
+
+    def verify_copy(root, mode):
+        url = "sqlite:///" + (root / "db.sqlite").as_posix()
+        engine = create_engine(url)
+        try:
+            factory = sessionmaker(bind=engine)
+            monkeypatch.setattr(database, "SessionLocal", factory)
+            monkeypatch.setenv("DATABASE_URL", url)
+            if mode == "--record-manifest":
+                database.Base.metadata.create_all(engine)
+                with factory.begin() as session:
+                    for index in range(101):
+                        name = f"{index:03}"
+                        content = f"synthetic-{name}".encode()
+                        digest = hashlib.sha256(content).hexdigest()
+                        for folder in ("reports", "evidence"):
+                            (root / folder / name).write_bytes(content)
+                        session.add(Report(id=name, target_id="owner",
+                                           storage_reference="file://.reports/" + name,
+                                           sha256_hash=digest))
+                        session.add(Evidence(id=name, scan_job_id="job", byte_size=len(content),
+                                             storage_reference="file://.evidence/" + name,
+                                             sha256_hash=digest))
+            return restore.main(["--reports", str(root / "reports"),
+                                 "--evidence", str(root / "evidence"),
+                                 "--expected-reports", "101", "--expected-evidence", "101",
+                                 mode, str(manifest)])
+        finally:
+            engine.dispose()
+
+    assert verify_copy(source, "--record-manifest") == 0
+    shutil.copytree(source, replica)
+    source.rename(tmp_path / "unavailable")
+    assert verify_copy(replica, "--check-manifest") == 0
+    last = replica / "evidence" / "100"
+    last.write_bytes(b"synthetic-000")
+    assert verify_copy(replica, "--check-manifest") == 1
+    last.write_bytes(b"synthetic-100")
+    assert verify_copy(replica, "--check-manifest") == 0
 
 
 @pytest.fixture
@@ -50,6 +102,33 @@ def test_record_compare_and_preserve(inventory, tmp_path):
         restore.main(args + ["--check-manifest", manifest])
 
 
+@pytest.mark.parametrize("field,value", [
+    ("version", True), ("version", 2), ("reports", 2.0), ("evidence", True),
+    ("sha256", "z" * 64), ("sha256", None), ("extra", 1),
+])
+def test_invalid_manifest_before_database_access(inventory, monkeypatch, field, value):
+    args, manifest, _ = inventory
+    assert restore.main(args + ["--record-manifest", manifest]) == 0
+    path = Path(manifest)
+    data = json.loads(path.read_text())
+    data[field] = value
+    path.write_text(json.dumps(data))
+    monkeypatch.setattr(database, "SessionLocal", lambda: pytest.fail("unexpected DB read"))
+    with pytest.raises(SystemExit, match="2"):
+        restore.main(args + ["--check-manifest", manifest])
+
+
+def test_duplicate_or_oversized_manifest(inventory):
+    args, manifest, _ = inventory
+    assert restore.main(args + ["--record-manifest", manifest]) == 0
+    path = Path(manifest)
+    valid = path.read_text()
+    for text in ('{"version":1,' + valid[1:], valid + " " * 4096):
+        path.write_text(text)
+        with pytest.raises(SystemExit, match="2"):
+            restore.main(args + ["--check-manifest", manifest])
+
+
 @pytest.mark.parametrize("change", ["owner", "document", "job"])
 def test_consistent_but_wrong_restore(inventory, tmp_path, change):
     args, manifest, factory = inventory
@@ -78,6 +157,10 @@ def test_requires_explicit_database_and_distinct_roots(inventory, monkeypatch):
     args, _, _ = inventory
     with pytest.raises(SystemExit, match="2"):
         restore.main(args[:3] + [args[1]] + args[4:])
+    parent = str(Path(args[1]).parent)
+    for roots in ((parent, args[3]), (args[1], parent)):
+        with pytest.raises(SystemExit, match="2"):
+            restore.main(["--reports", roots[0], "--evidence", roots[1], *args[4:]])
     with pytest.raises(SystemExit, match="2"):
         restore.main(args[:5] + ["0", "--expected-evidence", "0"])
     monkeypatch.delenv("DATABASE_URL")

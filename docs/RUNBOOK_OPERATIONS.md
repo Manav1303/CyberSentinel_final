@@ -1,5 +1,11 @@
 # CyberSentinel — Operations Runbook (Phase 8)
 
+## Validate an offline recovery
+
+Use separate directories for reports and evidence. Neither may contain the other or be a symbolic link. Keep the original version 1 JSON manifest under separate protection. The verifier reads at most 4097 bytes and rejects a manifest over 4096 bytes, duplicate or extra fields, invalid counts and malformed fingerprints. A malformed manifest exits with code 2 before inventory queries. A valid manifest with different records exits with code 1.
+
+Run `python -m pytest -q tests/test_restore_inventory.py` from backend for a disposable exercise using synthetic SQLite data. It copies 101 reports and 101 evidence files into a new tree, moves the original aside, checks the copy, changes the final evidence file without changing its length and verifies recovery after repair. A hosted PostgreSQL restore still needs an independent rehearsal.
+
 ## Local stability check
 
 With the development UI, API and monitoring profile running, use this from the repository root on Windows.
