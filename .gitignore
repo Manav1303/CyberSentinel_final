@@ -21,6 +21,7 @@ htmlcov/
 node_modules/
 frontend/dist/
 frontend/.vite/
+*.tsbuildinfo
 frontend/test-results/
 frontend/playwright-report/
 frontend/.release-test-results/
