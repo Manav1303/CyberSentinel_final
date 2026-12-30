@@ -1,5 +1,30 @@
 # CyberSentinel — Operations Runbook (Phase 8)
 
+## Verify the GitHub release candidate
+
+From the repository root, take the numeric run ID from the GitHub Actions run
+URL for the push to main. Use a clean release checkout. In PowerShell, replace
+the example run ID when verifying a newer revision.
+
+```powershell
+$revision = git rev-parse HEAD
+if ($LASTEXITCODE -ne 0) { throw "Cannot read the local commit" }
+$changes = git status --porcelain
+if ($LASTEXITCODE -ne 0 -or $changes) { throw "Use a clean release checkout" }
+$runId = 52558275160
+python monitoring/check_release_ci.py $revision $runId
+if ($LASTEXITCODE -ne 0) { throw "Release CI is unverified" }
+```
+
+The checker reads public GitHub metadata without a token. It checks the workflow,
+branch, commit, latest run attempt and required job steps, then compares the
+revision with published main. If GitHub reports a partial rerun without all jobs,
+verify a full run before release. An unavailable API or a rate limit leaves CI
+unverified. The script never starts a workflow or changes the repository.
+For an older checkout without the checker, run the script from a newer checkout
+and explicitly pass the intended full SHA. The revision must still be published
+at the tip of main.
+
 ## Confirm the running revision
 
 CI labels the final backend and frontend images with the commit it checked out.
@@ -111,8 +136,17 @@ Both UIDs should be nonzero. Open http://localhost:5173/ and wait for API & DB O
 
 ## Shared configuration check
 
+For both Render blueprints, set `VITE_API_BASE_URL` to the API's exact HTTPS
+origin, such as `https://api.example.org`. Do not include a trailing slash,
+path, query or credentials. The frontend image checks this build argument
+with `REQUIRE_HOSTED_API=true`. Rebuild the frontend after changing it.
+The API's `CORS_ORIGINS` must instead include the **dashboard** origin.
+
 Inside the API service with the deployment environment injected, run
-`python verify_release.py --google --persistent` before directing traffic to it.
+`python verify_release.py --google --persistent --dashboard-origin https://dashboard.example.org`
+before directing traffic to it. Replace the example with the dashboard origin
+shown by the hosting provider. The comparison is exact, including an explicit
+nondefault port. Use the same dashboard origin in the Google sign-in settings.
 Omit `--persistent` for disposable staging and omit `--google` for a token-only installation.
 The command ignores local dotenv files, prints no account data, and makes no network calls.
 It checks the shared access configuration, dashboard origin, maintenance switch, database

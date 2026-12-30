@@ -26,7 +26,7 @@ def shared_host(value, schemes):
         return False
 
 
-def check(*, persistent=False, google=False):
+def check(*, persistent=False, google=False, dashboard_origin=None):
     failures = []
     try:
         settings = Settings(_env_file=None)
@@ -42,6 +42,8 @@ def check(*, persistent=False, google=False):
         failures.append("Configure a verified Google administrator for Google sign-in.")
     if not all(shared_host(origin, {"https"}) for origin in settings.cors_origins):
         failures.append("Configure a hosted HTTPS dashboard origin.")
+    if dashboard_origin is not None and dashboard_origin not in settings.cors_origins:
+        failures.append("The expected dashboard origin is missing from CORS_ORIGINS.")
     if not shared_host(settings.database_url, {"postgresql+psycopg"}):
         failures.append("Configure the managed PostgreSQL connection.")
     if not shared_host(settings.redis_url, {"redis", "rediss"}):
@@ -58,8 +60,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--persistent", action="store_true", help="Check both storage paths")
     parser.add_argument("--google", action="store_true", help="Require a Google administrator")
+    parser.add_argument("--dashboard-origin", help="Expected HTTPS origin of the hosted dashboard")
     args = parser.parse_args()
-    failures = check(persistent=args.persistent, google=args.google)
+    failures = check(persistent=args.persistent, google=args.google,
+                     dashboard_origin=args.dashboard_origin)
     for problem in failures:
         print(problem)
     if not failures:

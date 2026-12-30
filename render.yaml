@@ -44,6 +44,8 @@ services:
     envVars:
       - key: VITE_API_BASE_URL
         sync: false
+      - key: REQUIRE_HOSTED_API
+        value: "true"
 
   - type: keyvalue
     name: cybersentinel-redis

@@ -123,7 +123,7 @@ jobs:
         run: ./node_modules/.bin/playwright test e2e/smoke.spec.ts --repeat-each=2 --workers=1 --reporter=list
       - name: Test monitoring readiness
         working-directory: .
-        run: python3 -m unittest discover -s monitoring -p test_monitoring.py
+        run: python3 -m unittest discover -s monitoring -p 'test_*.py'
       - name: Start the monitoring profile
         working-directory: .
         env:
@@ -150,7 +150,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify Compose API URL in the frontend image
         run: |
-          docker compose build frontend
+          docker compose build --build-arg REQUIRE_HOSTED_API=true frontend
       - name: Check runtime user, Nginx and compiled API URL
         run: |
           docker compose run --rm --no-deps --entrypoint sh frontend -ec '

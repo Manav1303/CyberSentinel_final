@@ -13,6 +13,17 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class BlueprintTests(unittest.TestCase):
+    def test_release_check_tracks_ci_step_names(self):
+        with patch.object(sys, "path", [str(ROOT / "monitoring"), *sys.path]):
+            from check_release_ci import REQUIRED
+
+        jobs = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf8"))["jobs"]
+        for job, names in REQUIRED.items():
+            actual = [step.get("name") for step in jobs[job]["steps"]]
+            for name in names:
+                with self.subTest(job=job, step=name):
+                    self.assertEqual(actual.count(name), 1)
+
     def test_release_revision_on_runtime_images(self):
         services = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf8"))["services"]
         workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf8"))
@@ -89,7 +100,10 @@ class BlueprintTests(unittest.TestCase):
                     for key in ("REPORTS_DIR", "EVIDENCE_DIR"):
                         env[key] = str(Path(tmp) / Path(env[key]).name)
                 with patch.dict(os.environ, env, clear=True):
-                    self.assertEqual(check(google=True, persistent=persistent), [])
+                    self.assertEqual(check(google=True, persistent=persistent,
+                                           dashboard_origin="https://dashboard.example"), [])
+                    self.assertTrue(check(google=True, persistent=persistent,
+                                          dashboard_origin="https://previous.example"))
                     os.environ["ACCESS_ACCOUNTS"] = "[]"
                     self.assertTrue(check(google=True, persistent=persistent))
                 self.assertEqual(list(Path(tmp).iterdir()), [])
@@ -113,7 +127,10 @@ class BlueprintTests(unittest.TestCase):
                 for key in ("ACCESS_ACCOUNTS", "CORS_ORIGINS", "GEMINI_API_KEY",
                             "OIDC_CLIENT_ID", "OIDC_ISSUER_URL"):
                     self.assertEqual(env[key], {"key": key, "sync": False})
-                self.assertEqual(web["envVars"], [{"key": "VITE_API_BASE_URL", "sync": False}])
+                self.assertCountEqual(web["envVars"], [
+                    {"key": "VITE_API_BASE_URL", "sync": False},
+                    {"key": "REQUIRE_HOSTED_API", "value": "true"},
+                ])
                 db = spec["databases"][0]
                 self.assertEqual(db["name"], env["DATABASE_URL"]["fromDatabase"]["name"])
                 self.assertEqual(db["ipAllowList"], [])

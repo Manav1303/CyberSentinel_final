@@ -29,6 +29,18 @@ def test_shared_preflight_does_not_write(hosted, tmp_path):
     assert not list(tmp_path.iterdir())
 
 
+def test_expected_dashboard_among_multiple_origins(hosted, monkeypatch):
+    monkeypatch.setenv("CORS_ORIGINS", '["https://first.example","https://dashboard.example"]')
+    assert check(google=True, dashboard_origin="https://dashboard.example") == []
+
+
+@pytest.mark.parametrize("origin", ["https://old.example", "https://dashboard.example/",
+                                    "https://dashboard.example:8443", "", "https://private@example"])
+def test_wrong_dashboard_fails_without_echoing_input(hosted, origin):
+    errors = check(google=True, dashboard_origin=origin)
+    assert errors == ["The expected dashboard origin is missing from CORS_ORIGINS."]
+
+
 @pytest.mark.parametrize(("key", "value"), [
     ("APP_ENV", "development"),
     ("KILL_SWITCH_ACTIVE", "false"),

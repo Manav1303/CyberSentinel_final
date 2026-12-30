@@ -1,5 +1,13 @@
 # CyberSentinel handoff
 
+## Release checks | 30 December 2026
+
+GitHub main at bc88116 passed run 52558275160, attempt 1. All three jobs and 20 required steps passed, including the browser comparison tests, PostgreSQL rehearsal and Grafana verification. These results apply to that published revision. They supersede the earlier browser verification gap for that build only.
+
+The new changes add a CI checker, a hosted frontend API origin check and an optional dashboard origin check in verify_release.py. Local verification passed 35 frontend, 30 backend configuration, 15 monitoring and 9 cloud tests. Use docs/RUNBOOK_OPERATIONS.md after publishing. Verify the new main SHA with its own Actions run ID, then confirm the running image revisions. Keep local and hosted results separate.
+
+Still open are local Docker replacement, hosted login and role checks, protected backup recovery, performance and rollback. Independent v3 has no real result in this handover. Human review remains deferred. No new Gemini calls were made.
+
 ## Release candidate | 29 December 2026
 
 Start with the release checklist in docs/RELEASE_CHECKLIST.md. The code checkpoint is aefbd89. The latest documentation accompanies it. Confirm GitHub main and CI before rebuilding. Use the revision check in docs/RUNBOOK_OPERATIONS.md on both images. A healthy development API does not identify the deployed revision.

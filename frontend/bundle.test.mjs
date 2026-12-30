@@ -4,6 +4,24 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { verifyBundle } from "./verify-bundle.mjs";
+import { verifyApiOrigin } from "./verify-api-origin.mjs";
+
+test("allow local development origins and hosted HTTPS", () => {
+  verifyApiOrigin("http://localhost:8000", "false");
+  verifyApiOrigin("http://127.0.0.1:8000", "false");
+  verifyApiOrigin("https://api.example.org", "true");
+  verifyApiOrigin("https://api.example.org:8443", "true");
+});
+
+test("hosted images must not silently point at a local or malformed API", () => {
+  for (const input of [undefined, "", "http://localhost:8000", "https://127.0.0.1",
+    "https://[::1]", "https://test.localhost", "http://api.example.org",
+    "https://api.example.org/", "https://api.example.org/api/v1",
+    "https://api.example.org?private", "https://user:private@api.example.org"]) {
+    assert.throws(() => verifyApiOrigin(input, "true"), error => !error.message.includes("private"));
+  }
+  assert.throws(() => verifyApiOrigin("https://api.example.org", "typo"));
+});
 
 function bundle(t) {
   const root = mkdtempSync(join(tmpdir(), "cs-bundle-test-"));
