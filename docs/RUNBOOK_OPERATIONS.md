@@ -110,10 +110,13 @@ Use the isolated database name printed by `$isolated` for verification. Keep the
 
 ## 4. Deployment & Rollback
 1. Verify CI passes on `main` (`.github/workflows/ci.yml`).
-2. Take a PostgreSQL backup before running `alembic upgrade head`.
+2. Pause writes and capture PostgreSQL, reports and evidence at the same point before migration. Record both image digests and the current Alembic revision. Validate the backup in isolation.
 3. Build and deploy hardened containers (`backend/Dockerfile`, `frontend/Dockerfile`).
 4. Verify `/api/v1/health` returns `200 OK` (`database: "connected"`) and `/metrics` responds.
-5. **Rollback:** Deploy the previous container tag; if a schema change must be reverted, run `alembic downgrade -1` only after confirming compatibility or restoring the pre-deploy backup.
+5. **Application rollback.** Pause writes. Compare the installed schema with the previous image's migration history before starting it. The API runs migrations at startup. For the switch from `61d7dd5` to `bc88116` the migration files are identical. Keep the schema in place and restore the previous verified image pair. Check both image revisions, health, sign-in, roles and a report download before reopening traffic.
+6. **Data recovery.** If the earlier release needs an incompatible schema, restore the matching database and both file volumes into an isolated environment. Verify the inventory against the saved manifest and reconcile any writes since backup before switching traffic. Preserve the current deployment for recovery.
+
+**Do not downgrade migration 0006 to roll back an application build.** Its downgrade drops reports, disclosures, posture snapshots and domain observations. Reapplying it creates empty tables. To reproduce the report recovery check safely, run `python -m pytest -q tests/test_rollback_recovery.py` from backend. It uses only a temporary SQLite database and synthetic files.
 
 ## 5. Incident Response
 - **Suspected unauthorized scan:** Immediately revoke the authorization via `POST /api/v1/authorizations/{id}/revoke` and cancel queued jobs via `POST /api/v1/scans/{id}/cancel`.

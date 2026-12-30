@@ -2,6 +2,10 @@
 
 ## Published checkpoint
 
+[Run 52710473824](https://github.com/Manav1303/CyberSentinel_final/actions/runs/52710473824)
+passed for `61d7dd5908d821b6077046158a2287f2c3b8754b` on attempt 1. The release
+checker confirmed all 20 required steps. Verify each later commit separately.
+
 [GitHub Actions run 52558275160](https://github.com/Manav1303/CyberSentinel_final/actions/runs/52558275160)
 passed on attempt 1 for `bc881163f4d7881674d7aa1caf57f8add26df8f5`.
 All three jobs completed successfully. The 20 required steps included both
@@ -19,7 +23,8 @@ exact commit being deployed before marking any live gate complete.
 - [x] Rehearse a separate SQLite restore of 101 reports and 101 evidence files.
 - [x] Simulate independent v3 checkpoint recovery and repeat downloads without provider calls.
 - [x] Confirm CI passed on published commit `bc88116`.
-- [ ] Verify the next revision after publication using the runbook's release check.
+- [x] Verify published revision `61d7dd5` using the runbook's release check.
+- [x] Rehearse migration 0006 recovery with a synthetic report, database backup and matching file.
 - [ ] Rebuild containers and confirm the deployed version and process users.
 - [ ] Verify hosted sign-in with approved accounts and the configured roles.
 - [ ] Restore a protected PostgreSQL backup and both volumes to an isolated environment.
