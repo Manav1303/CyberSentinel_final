@@ -1,5 +1,13 @@
 # Current Status
 
+## Resume here | 2 January 2027
+
+The verified application revision is f4b083d232cbb2feed980186ed2f6b2ebf32f4b1 on main. [Run 52715070801](https://github.com/Manav1303/CyberSentinel_final/actions/runs/52715070801) passed all 20 required steps. Verify subsequent revisions separately. The development dashboard and API responded with HTTP 200 and the database was connected. Google sign-in was in setup mode. Docker management access was denied.
+
+1. Resume the [independent v3 notebook](https://colab.research.google.com/github/Manav1303/CyberSentinel_final/blob/f4b083d232cbb2feed980186ed2f6b2ebf32f4b1/cloud/review_independent.ipynb) only with a fresh request allocation or completed checkpoints. Use docs/AGENT_EVALUATION.md for the private export and scoring command. The offline notebook, scorer and frontend comparison detected a deliberately missing remediation step. This is a pipeline test only. There is no new model score.
+2. For hosted checks, first confirm a deployment endpoint and approved hosting plan. Use docs/RUNBOOK_OPERATIONS.md for origin checks, roles, persistence, recovery and rollback. Record actual hosted timings and revisions. Do not downgrade migration 0006 to revert the application.
+3. Verify Grafana panels with authenticated access and confirm both running image labels and non-root users. Human review remains deferred.
+
 ## Release checks | 30 December 2026
 
 GitHub main at bc88116 passed run 52558275160, attempt 1. All three jobs and 20 required steps passed, including the browser comparison tests, PostgreSQL rehearsal and Grafana verification. These results apply to that published revision. They supersede the earlier browser verification gap for that build only.
